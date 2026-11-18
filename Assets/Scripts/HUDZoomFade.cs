@@ -27,6 +27,9 @@ public class HUDZoomFade : MonoBehaviour
     private FirstPersonController? playerController = null;
     private bool isHudHidden = false;
 
+    // the zoom fade on its own - CinematicBars' HUD alpha is multiplied on top when written to the canvas group
+    private float zoomAlpha = 1.0f;
+
     public bool IsHudHidden { get { return isHudHidden; } }
 
     public void Awake()
@@ -58,8 +61,10 @@ public class HUDZoomFade : MonoBehaviour
             return;
         }
 
+        // zoomAlpha is zeroed too so showing again fades in from nothing
         if (isHudHidden)
         {
+            zoomAlpha = 0.0f;
             canvasGroup.alpha = 0.0f;
             return;
         }
@@ -72,7 +77,15 @@ public class HUDZoomFade : MonoBehaviour
         // rate covers the full 1 -> hiddenAlpha span in the given duration
         float span = Mathf.Max(1.0f - hiddenAlpha, 0.0001f);
         float step = duration > 0.0f ? (span / duration) * Time.deltaTime : span;
-        canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, step);
+        zoomAlpha = Mathf.MoveTowards(zoomAlpha, targetAlpha, step);
+
+        float cinematicAlpha = 1.0f;
+        if (CinematicBars.Instance != null)
+        {
+            cinematicAlpha = CinematicBars.Instance.HudAlpha;
+        }
+
+        canvasGroup.alpha = zoomAlpha * cinematicAlpha;
     }
 
     // finds the spawned player and the RawImage showing this camera's render texture, and
@@ -117,6 +130,7 @@ public class HUDZoomFade : MonoBehaviour
             group.alpha = hiddenAlpha;
         }
 
+        zoomAlpha = group.alpha;
         playerController = controller;
         canvasGroup = group;
     }

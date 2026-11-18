@@ -1156,6 +1156,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b6b331933d5a654ebbc280dfcb39707, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  showCinematicBars: 0
 --- !u!320 &171643638
 PlayableDirector:
   m_ObjectHideFlags: 0
@@ -1625,6 +1626,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b6b331933d5a654ebbc280dfcb39707, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  showCinematicBars: 1
 --- !u!320 &204950907
 PlayableDirector:
   m_ObjectHideFlags: 0
@@ -2548,7 +2550,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &376819615
 Transform:
   m_ObjectHideFlags: 0
@@ -5519,7 +5521,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &795030740
 Transform:
   m_ObjectHideFlags: 0
@@ -5646,6 +5648,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b6b331933d5a654ebbc280dfcb39707, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  showCinematicBars: 0
 --- !u!320 &823138436
 PlayableDirector:
   m_ObjectHideFlags: 0

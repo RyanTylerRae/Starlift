@@ -9,6 +9,9 @@ public class DirectedSequence : MonoBehaviour
 {
     public event Action? OnFinished;
 
+    // letterboxes the screen and fades the HUD out while this sequence plays
+    public bool showCinematicBars = false;
+
     private PlayableDirector? director = null;
     private bool hasStarted = false;
     private bool hasFinished = false;
@@ -40,6 +43,9 @@ public class DirectedSequence : MonoBehaviour
         {
             director.stopped -= OnDirectorStopped;
         }
+
+        // a sequence unloaded mid-play must not leave the bars up
+        CinematicBars.Instance?.Hide(this);
     }
 
     private void OnValidate()
@@ -65,6 +71,11 @@ public class DirectedSequence : MonoBehaviour
             Debug.LogWarning($"DirectedSequence: '{name}' has no timeline assigned, skipping.");
             Finish();
             return;
+        }
+
+        if (showCinematicBars)
+        {
+            CinematicBars.Instance?.Show(this);
         }
 
         director.time = 0.0;
@@ -100,6 +111,7 @@ public class DirectedSequence : MonoBehaviour
     private void Finish()
     {
         hasFinished = true;
+        CinematicBars.Instance?.Hide(this);
         OnFinished?.Invoke();
     }
 }
