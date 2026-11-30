@@ -14,6 +14,8 @@ public class OxygenBarWidget : MonoBehaviour
 
     [Header("Segment Generation")]
     public GameObject? oxygenBarTemplate;
+    // separately parented from the segments, so it's hidden/shown alongside them explicitly
+    public GameObject? oxygenBarBackground;
     public float tankSegmentBuffer = 0.05f;
     public float minSegmentWidth = 0.02f;
 
@@ -36,6 +38,11 @@ public class OxygenBarWidget : MonoBehaviour
     private float laggyOxygenProgress = 0f;
 
     private bool wasGodModeOxygenDisabled = false;
+
+    // set by scripted sequences; remembered so segments regenerated later (or a God Mode toggle) don't re-show the bar
+    private bool isOxygenHudEnabled = true;
+
+    private bool IsOxygenHudVisible => isOxygenHudEnabled && !PlayerSettings.GodModeOxygenDisabled;
 
     public void Awake()
     {
@@ -114,7 +121,7 @@ public class OxygenBarWidget : MonoBehaviour
         {
             GameObject clone = Instantiate(oxygenBarTemplate, oxygenBarTemplate.transform.parent);
             clone.name = $"OxygenBarSegment_{i}";
-            clone.SetActive(true);
+            clone.SetActive(IsOxygenHudVisible);
 
             clone.transform.localPosition = new Vector3(
                 startX + i * stepX,
@@ -157,9 +164,22 @@ public class OxygenBarWidget : MonoBehaviour
 
     public void SetOxygenHudEnabled(bool enabled)
     {
+        isOxygenHudEnabled = enabled;
+        ApplySegmentVisibility();
+    }
+
+    private void ApplySegmentVisibility()
+    {
+        bool visible = IsOxygenHudVisible;
+
+        if (oxygenBarBackground != null)
+        {
+            oxygenBarBackground.SetActive(visible);
+        }
+
         foreach (OxygenTankSegment segment in segments)
         {
-            segment.root.SetActive(enabled);
+            segment.root.SetActive(visible);
         }
     }
 
@@ -204,8 +224,8 @@ public class OxygenBarWidget : MonoBehaviour
         // hide/show the whole oxygen bar when God Mode is toggled
         if (PlayerSettings.GodModeOxygenDisabled != wasGodModeOxygenDisabled)
         {
-            SetOxygenHudEnabled(!PlayerSettings.GodModeOxygenDisabled);
             wasGodModeOxygenDisabled = PlayerSettings.GodModeOxygenDisabled;
+            ApplySegmentVisibility();
         }
 
         // detect tank transitions: only the segment(s) that changed state get a one-time snap

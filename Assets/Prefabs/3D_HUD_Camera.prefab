@@ -778,6 +778,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   oxygenBarTemplate: {fileID: 3056355165174499917}
+  oxygenBarBackground: {fileID: 4002790259570053324}
   tankSegmentBuffer: 0.01
   minSegmentWidth: 0.02
   laggyOxygenSpeed: 10

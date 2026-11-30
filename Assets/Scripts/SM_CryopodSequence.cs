@@ -26,12 +26,15 @@ public class SM_CryopodSequence : StateMachineComponent
     private ScreenFader? screenFader = null;
     // the main HUD and the world-element HUD each have their own fade
     private HUDZoomFade[] hudFades = System.Array.Empty<HUDZoomFade>();
+    // hidden separately from the main HUD - it stays hidden for the whole sequence, including after Complete
+    private OxygenBarWidget? oxygenBarWidget = null;
     private Task? fadeTask = null;
 
     private void TryResolvePlayerReferences()
     {
         playerController = StarliftStatics.FindFirstPersonController();
         hudFades = FindObjectsByType<HUDZoomFade>(FindObjectsSortMode.None);
+        oxygenBarWidget = FindFirstObjectByType<OxygenBarWidget>();
 
         GameObject? player = StarliftStatics.FindPlayer();
         if (player != null && player.TryGetComponent<ScreenFader>(out var fader))
@@ -121,6 +124,7 @@ public class SM_CryopodSequence : StateMachineComponent
         {
             screenFader?.SetOpacity(1f);
             SetHudHidden(true);
+            oxygenBarWidget?.SetOxygenHudEnabled(false);
             SetAllControlsEnabled(false);
 
             if (restrictLook)
@@ -156,6 +160,7 @@ public class SM_CryopodSequence : StateMachineComponent
             droneSequence?.Play();
         };
 
+        // the oxygen HUD is deliberately not re-enabled here - a later sequence turns it back on
         stateMachine.GetState("Complete").OnEnterState += () =>
         {
             onDroneSequenceFinished.Invoke();

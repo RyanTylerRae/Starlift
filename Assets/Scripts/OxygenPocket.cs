@@ -9,6 +9,9 @@ public class OxygenPocket : MonoBehaviour
 
     public GameObject? checkpointRoot;
 
+    // when false, entering still replenishes and sets the checkpoint, but skips the save spinner and replenish sound
+    public bool showEnterFeedback = true;
+
     private Collider? volumeCollider;
     private GameObject? playerInPocket;
     private OxygenSystem? playerOxygenSystem;
@@ -61,13 +64,16 @@ public class OxygenPocket : MonoBehaviour
         }
         else
         {
-            AkUnitySoundEngine.PostEvent("play_oxygen_replenish", gameObject);
+            if (showEnterFeedback)
+            {
+                AkUnitySoundEngine.PostEvent("play_oxygen_replenish", gameObject);
+            }
             Debug.Log("Player entered oxygen pocket - replenishing oxygen");
         }
 
         Object.FindFirstObjectByType<PlayerSpawner>()?.SetCheckpoint(checkpointRoot);
 
-        if (player.TryGetComponent<SaveRadialIndicator>(out var saveRadialIndicator))
+        if (showEnterFeedback && player.TryGetComponent<SaveRadialIndicator>(out var saveRadialIndicator))
         {
             saveRadialIndicator.TriggerSave();
         }
