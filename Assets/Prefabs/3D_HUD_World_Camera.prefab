@@ -177,21 +177,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   planeDistance: 10
   edgeMargin: 0.05
-  gapBelowObject: -0.4
+  gapBelowObject: 0.1
   referenceDistance: 5
   minScale: 0.6
   maxScale: 1
-  barWidth: 4
-  barHeight: 0.5
+  labelWidth: 4
   fontSize: 3.5
-  labelGap: 0.1
   labelColor: {r: 1, g: 0.8509804, b: 0, a: 1}
-  bracketFontSize: 8
-  bracketGap: 0
-  bracketColor: {r: 1, g: 1, b: 1, a: 1}
   font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  barBackgroundMaterial: {fileID: 0}
+  framePadding: 0.15
+  minFrameSize: 1
+  frameLineWidth: 0.06
+  cornerFraction: 0.25
+  innerBoxInset: 0.08
+  innerLineWidth: 0.04
+  frameColor: {r: 1, g: 1, b: 1, a: 1}
+  frameLineMaterial: {fileID: 2100000, guid: 35f0193afaea56449b773809596c84c9, type: 2}
   barFillMaterial: {fileID: 2100000, guid: c31d3c5557f302e41a08e63aad8ad84e, type: 2}
+  fillOpacity: 0.35
 --- !u!114 &1200000000000000008
 MonoBehaviour:
   m_ObjectHideFlags: 0

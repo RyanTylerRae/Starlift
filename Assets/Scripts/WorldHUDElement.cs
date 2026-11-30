@@ -4,9 +4,12 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// A 3D HUD element that tracks a world object: a centred label above a progress bar framed by [ ] brackets.
-/// Built entirely in code (via HUDBuilder) by WorldHUDProjector.CreateElement - size, font and materials come from the
-/// projector so every element looks the same. Positions itself each frame through the projector.
+/// A 3D HUD element that tracks a world object: a screen-space frame of 8 corner lines around the object, a
+/// smaller inner box inside it that fills with progress while highlighted, and a centred name label below.
+/// Built entirely in code (via HUDBuilder) by WorldHUDProjector.CreateElement - sizes, font and materials come
+/// from the projector so every element looks the same. The label is distance-scaled and placed through the
+/// projector each frame; the frame lives under the projector's element root rather than this object, so it's
+/// positioned directly in HUD-camera space and hugs the object regardless of that scale.
 /// </summary>
 public class WorldHUDElement : MonoBehaviour
 {
@@ -18,20 +21,31 @@ public class WorldHUDElement : MonoBehaviour
 
     public OffScreenMode offScreenMode = OffScreenMode.Hide;
 
-    // world-space offset applied to the target's bounds before the element is placed below them
+    // world-space offset applied to the target's bounds before the frame and label are placed
     public Vector3 worldOffset = Vector3.zero;
+
+    // how far from the frame (in HUD units, 0 = inside it) the screen centre can be for IsCrosshairNear
+    public float crosshairProximity = 0.6f;
 
     private WorldHUDProjector? projector;
     private Transform? target;
     private GameObject? visuals;
-    private GameObject? bar;
     private TextMeshPro? label;
-    private TextMeshPro? leftBracket;
+
+    private GameObject? frame;
+    private readonly LineRenderer[] cornerLines = new LineRenderer[4];
+    private GameObject? innerBox;
+    private LineRenderer? innerOutline;
+    private Transform? fillQuad;
     private Material? fillMaterial;
+    private bool isCrosshairNear = false;
 
     // what the target's bounds are measured from: its meshes, or its colliders if it has no meshes
     private Renderer[] targetRenderers = System.Array.Empty<Renderer>();
     private Collider[] targetColliders = System.Array.Empty<Collider>();
+
+    // worked out in LateUpdate, so readers in Update see the previous frame's value
+    public bool IsCrosshairNear { get { return isCrosshairNear; } }
 
     public void Build(WorldHUDProjector owner, Transform trackedTarget)
     {
@@ -49,42 +63,49 @@ public class WorldHUDElement : MonoBehaviour
         visuals = HUDBuilder.CreateChild("Visuals", transform, layer);
         visuals.SetActive(false);
 
-        // the element's origin is the centre of the bar
-        bar = HUDBuilder.CreateChild("Bar", visuals.transform, layer);
-        Vector2 barSize = new Vector2(owner.barWidth, owner.barHeight);
+        // the element's origin is the top-centre of the label, which the projector drops below the frame
+        label = HUDBuilder.CreateText("Label", visuals.transform, layer, owner.font, owner.fontSize, owner.labelColor,
+            TextAlignmentOptions.Top, new Vector2(0.5f, 1.0f), new Vector2(owner.labelWidth, owner.fontSize), new Vector3(0.0f, 0.0f, -0.002f));
+        label.text = string.Empty;
 
-        if (owner.barBackgroundMaterial != null)
+        // the frame sits with no offset under the element root, so its local space is the HUD camera's
+        Transform frameParent = owner.ElementRoot != null ? owner.ElementRoot : owner.transform;
+        frame = HUDBuilder.CreateChild($"ScanFrame_{trackedTarget.name}", frameParent, layer);
+        frame.SetActive(false);
+
+        for (int i = 0; i < cornerLines.Length; ++i)
         {
-            HUDBuilder.CreateBarQuad("Background", bar.transform, barSize, 0.0f, owner.barBackgroundMaterial, 0);
+            cornerLines[i] = CreateFrameLine($"Corner_{i}", frame.transform, layer, owner.frameLineWidth, owner);
+            cornerLines[i].positionCount = 3;
         }
 
+        innerBox = HUDBuilder.CreateChild("InnerBox", frame.transform, layer);
+
+        innerOutline = CreateFrameLine("Outline", innerBox.transform, layer, owner.innerLineWidth, owner);
+        innerOutline.loop = true;
+        innerOutline.positionCount = 4;
+
         // the ProgressBar shader is built on ShaderGraph's Canvas sub-target, which doesn't reliably
-        // depth-sort, so draw order is forced with sortingOrder as well as a small step toward the camera
-        MeshRenderer fillRenderer = HUDBuilder.CreateBarQuad("Fill", bar.transform, barSize, -0.001f, owner.barFillMaterial, 1);
+        // depth-sort, so draw order is forced with sortingOrder (below the lines' 2) as well as depth
+        MeshRenderer fillRenderer = HUDBuilder.CreateBarQuad("Fill", innerBox.transform, Vector2.one, 0.0f, owner.barFillMaterial, 1);
+        fillQuad = fillRenderer.transform;
         if (owner.barFillMaterial != null)
         {
             fillMaterial = fillRenderer.material;
+            fillMaterial.SetFloat("_Opacity", owner.fillOpacity);
         }
 
-        // brackets belong to the bar so they hide with it. Midline alignment centres on the glyph's own
-        // bounds rather than the font's line height, so each bracket sits level with the bar
-        float bracketOffsetX = owner.barWidth * 0.5f + owner.bracketGap;
-        Vector2 bracketSize = new Vector2(owner.barHeight, owner.barHeight);
-
-        leftBracket = HUDBuilder.CreateText("LeftBracket", bar.transform, layer, owner.font, owner.bracketFontSize, owner.bracketColor,
-            TextAlignmentOptions.MidlineRight, new Vector2(1.0f, 0.5f), bracketSize, new Vector3(-bracketOffsetX, 0.0f, -0.002f));
-        leftBracket.text = "[";
-
-        TextMeshPro rightBracket = HUDBuilder.CreateText("RightBracket", bar.transform, layer, owner.font, owner.bracketFontSize, owner.bracketColor,
-            TextAlignmentOptions.MidlineLeft, new Vector2(0.0f, 0.5f), bracketSize, new Vector3(bracketOffsetX, 0.0f, -0.002f));
-        rightBracket.text = "]";
-
-        // bottom-centre of the label sits over the bar's centre, labelGap above its top
-        label = HUDBuilder.CreateText("Label", visuals.transform, layer, owner.font, owner.fontSize, owner.labelColor,
-            TextAlignmentOptions.Bottom, new Vector2(0.5f, 0.0f), barSize, new Vector3(0.0f, owner.barHeight * 0.5f + owner.labelGap, -0.002f));
-        label.text = string.Empty;
+        innerBox.SetActive(false);
 
         SetProgress(0.0f);
+    }
+
+    private static LineRenderer CreateFrameLine(string lineName, Transform parent, int layer, float width, WorldHUDProjector owner)
+    {
+        LineRenderer line = HUDBuilder.CreateLine(lineName, parent, layer, width, owner.frameLineMaterial, 2);
+        line.startColor = owner.frameColor;
+        line.endColor = owner.frameColor;
+        return line;
     }
 
     public void SetText(string text)
@@ -106,18 +127,19 @@ public class WorldHUDElement : MonoBehaviour
         }
     }
 
-    public void SetBarVisible(bool visible)
+    // shows the inner box (and its fill) inside the corner frame
+    public void SetHighlighted(bool highlighted)
     {
-        if (bar != null)
+        if (innerBox != null && innerBox.activeSelf != highlighted)
         {
-            bar.SetActive(visible);
+            innerBox.SetActive(highlighted);
         }
     }
 
     // LateUpdate so the player camera has finished moving for the frame
     public void LateUpdate()
     {
-        if (projector == null || visuals == null)
+        if (projector == null || visuals == null || frame == null)
         {
             return;
         }
@@ -131,7 +153,8 @@ public class WorldHUDElement : MonoBehaviour
         Bounds targetBounds = GetTargetBounds(target);
         targetBounds.center += worldOffset;
 
-        bool isVisible = projector.TryGetHudPlacement(targetBounds, GetTopExtent(projector), offScreenMode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale);
+        // the label's origin is its top edge, so it has no extent above the origin
+        bool isVisible = projector.TryGetHudPlacement(targetBounds, 0.0f, offScreenMode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale);
         if (isVisible)
         {
             transform.SetPositionAndRotation(hudPosition, hudRotation);
@@ -142,6 +165,71 @@ public class WorldHUDElement : MonoBehaviour
         {
             visuals.SetActive(isVisible);
         }
+
+        bool isFrameVisible = false;
+        isCrosshairNear = false;
+        if (isVisible && projector.TryGetHudFrameRect(targetBounds, out Vector2 hudMin, out Vector2 hudMax))
+        {
+            isFrameVisible = true;
+            UpdateFrame(projector, hudMin, hudMax);
+
+            // the screen centre is the element root's origin (the HUD camera looks straight down its Z)
+            isCrosshairNear = DistanceToRect(Vector2.zero, hudMin, hudMax) <= crosshairProximity;
+        }
+
+        if (frame.activeSelf != isFrameVisible)
+        {
+            frame.SetActive(isFrameVisible);
+        }
+    }
+
+    private void UpdateFrame(WorldHUDProjector owner, Vector2 hudMin, Vector2 hudMax)
+    {
+        float depth = owner.planeDistance;
+        Vector2 size = hudMax - hudMin;
+        Vector2 armLength = size * owner.cornerFraction;
+
+        // each corner is one polyline: end of the horizontal arm -> corner -> end of the vertical arm
+        for (int i = 0; i < cornerLines.Length; ++i)
+        {
+            bool isRight = (i & 1) != 0;
+            bool isTop = (i & 2) != 0;
+            Vector2 corner = new Vector2(isRight ? hudMax.x : hudMin.x, isTop ? hudMax.y : hudMin.y);
+            Vector2 inward = new Vector2(isRight ? -1.0f : 1.0f, isTop ? -1.0f : 1.0f);
+
+            LineRenderer cornerLine = cornerLines[i];
+            cornerLine.SetPosition(0, new Vector3(corner.x + inward.x * armLength.x, corner.y, depth));
+            cornerLine.SetPosition(1, new Vector3(corner.x, corner.y, depth));
+            cornerLine.SetPosition(2, new Vector3(corner.x, corner.y + inward.y * armLength.y, depth));
+        }
+
+        Vector2 inset = size * owner.innerBoxInset;
+        Vector2 innerMin = hudMin + inset;
+        Vector2 innerMax = hudMax - inset;
+
+        if (innerOutline != null)
+        {
+            innerOutline.SetPosition(0, new Vector3(innerMin.x, innerMin.y, depth));
+            innerOutline.SetPosition(1, new Vector3(innerMin.x, innerMax.y, depth));
+            innerOutline.SetPosition(2, new Vector3(innerMax.x, innerMax.y, depth));
+            innerOutline.SetPosition(3, new Vector3(innerMax.x, innerMin.y, depth));
+        }
+
+        // a small step away from the camera keeps the fill behind the outline
+        if (fillQuad != null)
+        {
+            Vector2 innerCenter = (innerMin + innerMax) * 0.5f;
+            Vector2 innerSize = innerMax - innerMin;
+            fillQuad.localPosition = new Vector3(innerCenter.x, innerCenter.y, depth + 0.001f);
+            fillQuad.localScale = new Vector3(innerSize.x, innerSize.y, 1.0f);
+        }
+    }
+
+    private static float DistanceToRect(Vector2 point, Vector2 rectMin, Vector2 rectMax)
+    {
+        float dx = Mathf.Max(rectMin.x - point.x, 0.0f, point.x - rectMax.x);
+        float dy = Mathf.Max(rectMin.y - point.y, 0.0f, point.y - rectMax.y);
+        return Mathf.Sqrt(dx * dx + dy * dy);
     }
 
     // world-space AABB of the target's active meshes, falling back to its colliders, then to its pivot.
@@ -191,33 +279,17 @@ public class WorldHUDElement : MonoBehaviour
         return bounds;
     }
 
-    // how far the element reaches above its origin (the bar's centre), in its own unscaled units
-    private float GetTopExtent(WorldHUDProjector owner)
-    {
-        float topExtent = 0.0f;
-
-        if (bar != null && bar.activeSelf)
-        {
-            topExtent = owner.barHeight * 0.5f;
-            if (leftBracket != null)
-            {
-                topExtent = Mathf.Max(topExtent, leftBracket.preferredHeight * 0.5f);
-            }
-        }
-
-        if (label != null && label.enabled)
-        {
-            topExtent = Mathf.Max(topExtent, owner.barHeight * 0.5f + owner.labelGap + label.preferredHeight);
-        }
-
-        return topExtent;
-    }
-
     public void OnDestroy()
     {
         if (fillMaterial != null)
         {
             Destroy(fillMaterial);
+        }
+
+        // the frame isn't a child of this object, so it has to go separately
+        if (frame != null)
+        {
+            Destroy(frame);
         }
     }
 }
