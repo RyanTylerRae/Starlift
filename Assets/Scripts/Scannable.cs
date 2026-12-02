@@ -35,6 +35,9 @@ public class Scannable : MonoBehaviour
     // fires once when the scan reaches full
     public UnityEvent onScanned = new();
 
+    // fires for every scannable that completes, after its own onScanned - for systems that react to any scan
+    public static event System.Action<Scannable>? AnyScanned;
+
     [Header("HUD")]
     public WorldHUDElement.OffScreenMode offScreenMode = WorldHUDElement.OffScreenMode.Hide;
 
@@ -132,6 +135,7 @@ public class Scannable : MonoBehaviour
         scanProgress = 1.0f;
         DestroyHudElement();
         onScanned.Invoke();
+        AnyScanned?.Invoke(this);
     }
 
     private void TryCreateHudElement()
