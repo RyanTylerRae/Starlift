@@ -139,6 +139,16 @@ public class DroneController : StateMachineComponent
 
     public bool IsAtScanTarget { get { return stateMachine.GetCurrentState() == InspectState; } }
 
+    // true from SetScanTarget until the drone finishes inspecting, gives up, or the target is cleared
+    public bool IsBusyWithScanTarget
+    {
+        get
+        {
+            string state = stateMachine.GetCurrentState();
+            return pendingScanRoute != "" || state == ApproachTeleportState || state == ApproachState || state == InspectState;
+        }
+    }
+
     // sends the drone to look at target. Decides here, before the drone moves, whether it has to teleport first
     public void SetScanTarget(Transform target)
     {
