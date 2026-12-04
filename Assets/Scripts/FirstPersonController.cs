@@ -1140,6 +1140,18 @@ public class FirstPersonController : MonoBehaviour
             {
                 // calculate the new velocity at this step
                 Vector3 gravityAtPosition = gravitySource.GetGravityVector(position);
+
+                // while grounded, keep only the into-surface part of gravity (it holds us against
+                // curved surfaces). Gravity points at the source's closest point, which can disagree
+                // with the raycast ground normal (near edges, props on the surface); the along-surface
+                // remainder then accelerates us sideways every tick, and once it outweighs
+                // magnetizedDeceleration (e.g. a G_multiplier 2 source) speed builds without input
+                // and never stops (TYL-14)
+                if (isGrounded)
+                {
+                    gravityAtPosition = Vector3.Project(gravityAtPosition, verticalAxis);
+                }
+
                 velocity += gravityAtPosition * subDeltaTime;
             }
 
