@@ -37,6 +37,13 @@ public class GravitySourceMesh : GravitySourceComponent
         Vector3 checkDistance = player.transform.position - meshCollider.transform.position;
         if (checkDistance.sqrMagnitude > MIN_UPDATE_DISTANCE_SQRD)
         {
+            // a teleport (respawn, debug) can jump straight past the range check below without a
+            // frame in between, so still release the player rather than staying stuck as a source
+            if (isPlayerInRange)
+            {
+                isPlayerInRange = false;
+                OnTriggerExitInternal(player);
+            }
             return;
         }
 

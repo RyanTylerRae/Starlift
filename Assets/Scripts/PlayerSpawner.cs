@@ -87,6 +87,7 @@ public class PlayerSpawner : MonoBehaviour
 
         if (player.TryGetComponent(out FirstPersonController controller))
         {
+            controller.ResetForRespawn();
             controller.SnapToView(respawnLookDirection, respawnUpDirection);
         }
         else

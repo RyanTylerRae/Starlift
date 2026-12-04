@@ -375,6 +375,40 @@ public class FirstPersonController : MonoBehaviour
         }
     }
 
+    // clears movement state carried over from before death. Update/FixedUpdate early-out while dead,
+    // so anything mid-flight at the moment of death (a magnetized jump, its disabled source, our own
+    // persistent magnetizedVelocity) would otherwise resume at the respawn point
+    public void ResetForRespawn()
+    {
+        if (jumpThrustCoroutine != null)
+        {
+            StopCoroutine(jumpThrustCoroutine);
+            jumpThrustCoroutine = null;
+            StopJumpThrustSound();
+        }
+        jumpThrustOxygenContribution = 0.0f;
+
+        // re-enables the source a magnetized jump switched off
+        ClearIgnoredGravitySource();
+
+        magnetizedVelocity = Vector3.zero;
+        magnetizedJumpInProgress = false;
+        attachedMagnetizedSource = null;
+        lastMagnetizedVerticalAxis = Vector3.zero;
+        pendingCornerAxisTicks = 0;
+        pendingCornerAxisCandidate = Vector3.zero;
+        pendingGravityAlignment = true;
+
+        isGrounded = false;
+        isJumping = false;
+        desiredMovementVelocity = Vector3.zero;
+        desiredGravityForce = Vector3.zero;
+        _preCollisionVelocity = Vector3.zero;
+        _previousZeroGVelocity = Vector3.zero;
+        _pendingRollTorque = Vector3.zero;
+        _pendingAutoRollAcceleration = Vector3.zero;
+    }
+
     public bool IsUsingGamepad { get { return playerInput != null && playerInput.currentControlScheme == "Gamepad"; } }
 
     public bool IsGrounded { get { return isGrounded; } }

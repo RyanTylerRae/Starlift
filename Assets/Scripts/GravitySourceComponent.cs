@@ -57,13 +57,10 @@ public abstract class GravitySourceComponent : MonoBehaviour
         OnTriggerExitInternal(other.gameObject);
     }
 
+    // deliberately NOT gated on Entity.IsAlive: the body keeps simulating through the death fade,
+    // and a dropped exit leaves a stale source in the GravityController that wins after respawn
     protected void OnTriggerEnterInternal(GameObject gameObject)
     {
-        if (gameObject.TryGetComponent(out Entity entity) && !entity.IsAlive)
-        {
-            return;
-        }
-
         if (gameObject.TryGetComponent(out GravityController gravityController))
         {
             gravityController.AddGravitySource(this);
@@ -72,11 +69,6 @@ public abstract class GravitySourceComponent : MonoBehaviour
 
     protected void OnTriggerExitInternal(GameObject gameObject)
     {
-        if (gameObject.TryGetComponent(out Entity entity) && !entity.IsAlive)
-        {
-            return;
-        }
-
         if (gameObject.TryGetComponent(out GravityController gravityController))
         {
             gravityController.RemoveGravitySource(this);
