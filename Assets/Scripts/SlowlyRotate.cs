@@ -3,6 +3,8 @@
 using Unity.Cinemachine;
 using UnityEngine;
 
+// runs before the player so its Update ground raycasts see this frame's pose
+[DefaultExecutionOrder(-100)]
 public class SlowlyRotate : MonoBehaviour
 {
     public bool randomizeAxis = false;
@@ -18,13 +20,16 @@ public class SlowlyRotate : MonoBehaviour
         }
     }
 
-    // rotated in step with physics rather than every rendered frame - with Auto Sync Transforms off,
-    // an Update-driven rotation leaves the collider (only synced on the next physics step) lagging
-    // several frames behind the rendered object and anything parented to it, so the player's ground
-    // raycasts were hitting a stale pose
-    void FixedUpdate()
+    // rotated every rendered frame, not in FixedUpdate: stepping at the physics rate made the surface
+    // (and the player carried on it) jump each tick while the eased CameraFollow moves every frame,
+    // so the view popped and settled constantly (TYL-15). With Auto Sync Transforms off, colliders
+    // would otherwise only catch up on the next physics step and the player's ground raycasts would
+    // hit a stale pose, so push the new pose to physics straight away (only dirty transforms are
+    // synced, so further calls in the same frame are cheap)
+    void Update()
     {
-        transform.Rotate(rotationAxis.normalized, 360.0f * rotationsPerSecond * Time.fixedDeltaTime);
+        transform.Rotate(rotationAxis.normalized, 360.0f * rotationsPerSecond * Time.deltaTime);
+        Physics.SyncTransforms();
     }
 
 #if UNITY_EDITOR
