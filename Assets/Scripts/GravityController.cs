@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GravityController : MonoBehaviour
 {
@@ -29,6 +30,10 @@ public class GravityController : MonoBehaviour
     // cleared once they leave its volume
     private GravitySourceComponent? _preferredSource = null;
 
+    // the scene this body belongs to. Riding a gravity source parents the body into the source's scene,
+    // so whenever it's let go it moves back here - otherwise unloading that level would take the body with it
+    private Scene homeScene;
+
     public void SetNextTransitionTorqueAxis(Vector3 axis)
     {
         _nextTransitionTorqueAxis = axis.normalized;
@@ -37,6 +42,11 @@ public class GravityController : MonoBehaviour
     public void Start()
     {
         _rigidBody = GetComponent<Rigidbody>();
+
+        if (transform.parent == null)
+        {
+            homeScene = gameObject.scene;
+        }
     }
 
     public void FixedUpdate()
@@ -161,9 +171,10 @@ public class GravityController : MonoBehaviour
 
         if (_intermediateParents.TryGetValue(gravityComponent, out var ip))
         {
-            if (transform.parent == ip.transform)
+            // ip is already gone when its source's level was unloaded out from under us
+            if (ip != null && transform.parent == ip.transform)
             {
-                transform.SetParent(null, true);
+                SetParentKeepingScene(null);
             }
             Destroy(ip);
             _intermediateParents.Remove(gravityComponent);
@@ -175,12 +186,47 @@ public class GravityController : MonoBehaviour
     private void RefreshActiveParenting()
     {
         var active = GetHighestPrioritySource();
-        transform.SetParent(active != null ? GetIntermediateParent(active) : null, true);
+        SetParentKeepingScene(active != null ? GetIntermediateParent(active) : null);
 
         if (active != _activeSource)
         {
             _activeSource = active;
             ActiveSourceChanged?.Invoke(active);
+        }
+    }
+
+    private void SetParentKeepingScene(Transform? parent)
+    {
+        if (parent != null && transform.parent == null && !homeScene.IsValid())
+        {
+            homeScene = gameObject.scene;
+        }
+
+        transform.SetParent(parent, true);
+
+        if (parent == null && homeScene.IsValid() && homeScene.isLoaded && gameObject.scene != homeScene)
+        {
+            SceneManager.MoveGameObjectToScene(gameObject, homeScene);
+        }
+    }
+
+    // call before unloading a scene: drops every source in it and moves this body back to its home scene,
+    // so the body isn't destroyed along with a gravity source it was parented under
+    public void ReleaseSourcesInScene(Scene scene)
+    {
+        for (int i = gravitySources.Count - 1; i >= 0; i--)
+        {
+            // a source destroyed with its level is still in the list, but compares equal to null
+            GravitySourceComponent source = gravitySources[i];
+            if (source == null || source.gameObject.scene == scene)
+            {
+                RemoveGravitySource(gravitySources[i]);
+            }
+        }
+
+        if (transform.parent != null && transform.parent.gameObject.scene == scene)
+        {
+            SetParentKeepingScene(null);
         }
     }
 

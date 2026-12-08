@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.VFX;
 
@@ -16,7 +17,8 @@ public class GravityVectorField : MonoBehaviour
     private Color[]? _pixels;
     private float _timeSinceLastUpdate;
 
-    private GravitySourceComponent[] _allSources = System.Array.Empty<GravitySourceComponent>();
+    // refreshed from the registry on every rebuild, so sources in levels that stream in or out are tracked
+    private readonly List<GravitySourceComponent> sortedSources = new();
     private bool _initialized;
 
     private void Start()
@@ -34,8 +36,6 @@ public class GravityVectorField : MonoBehaviour
             return;
         }
 
-        _allSources = FindObjectsByType<GravitySourceComponent>(FindObjectsSortMode.None);
-        System.Array.Sort(_allSources, (a, b) => b.priority.CompareTo(a.priority));
 
         int total = gridResolution * gridResolution * gridResolution;
         _pixels = new Color[total];
@@ -77,9 +77,9 @@ public class GravityVectorField : MonoBehaviour
 
     private Vector3 ComputeGravityAt(Vector3 worldPoint)
     {
-        for (int i = 0; i < _allSources.Length; i++)
+        for (int i = 0; i < sortedSources.Count; i++)
         {
-            GravitySourceComponent source = _allSources[i];
+            GravitySourceComponent source = sortedSources[i];
             if (!source.isGravityEnabled)
             {
                 continue;
@@ -120,6 +120,16 @@ public class GravityVectorField : MonoBehaviour
         {
             return;
         }
+
+        sortedSources.Clear();
+        foreach (GravitySourceComponent source in Registry<GravitySourceComponent>.All)
+        {
+            if (source != null)
+            {
+                sortedSources.Add(source);
+            }
+        }
+        sortedSources.Sort((a, b) => b.priority.CompareTo(a.priority));
 
         int res = gridResolution;
         float diameter = fieldRadius * 2f;

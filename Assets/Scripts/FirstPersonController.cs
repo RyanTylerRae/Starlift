@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Steamworks;
 using Unity.Cinemachine;
@@ -73,7 +74,6 @@ public class FirstPersonController : MonoBehaviour
     public float magnetizeRadius = 0.5f;
     public float magnetizedSoundRange = 5f;
     private bool isMagnetizedSoundPlaying = false;
-    private GravitySourceComponent[] magnetizableSources = System.Array.Empty<GravitySourceComponent>();
     public float gravityAlignmentSpeed = 5f;
     public float jumpTargetRaycastDistance = 200f;
     public float approachDuration = 0.5f;
@@ -460,10 +460,6 @@ public class FirstPersonController : MonoBehaviour
         gravityController = GetComponent<GravityController>();
         bodyCollider = GetComponentInChildren<CapsuleCollider>();
 
-        magnetizableSources = FindObjectsByType<GravitySourceComponent>(FindObjectsSortMode.None)
-            .Where(source => source.isMagnetized)
-            .ToArray();
-
         if (gravityController != null)
         {
             gravityController.ActiveSourceChanged += OnActiveGravitySourceChanged;
@@ -506,6 +502,10 @@ public class FirstPersonController : MonoBehaviour
             // current transform on every read, so it would still jump instantly the moment
             // cameraArm snaps, no matter what we Lerp/Slerp it towards here.
             GameObject cameraFollowObject = new GameObject("CameraFollow");
+
+            // new objects land in the active scene, which is the current level - keep the camera with the
+            // player so it isn't unloaded along with that level
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraFollowObject, gameObject.scene);
             cameraFollowObject.transform.SetPositionAndRotation(cameraArm.transform.position, cameraArm.transform.rotation);
             cameraFollowTransform = cameraFollowObject.transform;
             cameraFollowBaseRotation = cameraArm.transform.rotation;
@@ -514,7 +514,8 @@ public class FirstPersonController : MonoBehaviour
             wanderYawSeed = UnityEngine.Random.Range(0f, 1000f) + 500f;
 
             Camera mainCamera = cameraFollowObject.AddComponent<Camera>();
-            mainCamera.cullingMask &= ~LayerMask.GetMask("3D_HUD", "3D_HUD_World");
+            // LoadTest: heavy streaming test content that loads with a level but isn't drawn in game yet
+            mainCamera.cullingMask &= ~LayerMask.GetMask("3D_HUD", "3D_HUD_World", "LoadTest");
             mainCamera.depth = -1.0f;
 
             var cameraData = cameraFollowObject.AddComponent<UniversalAdditionalCameraData>();
@@ -1796,10 +1797,12 @@ public class FirstPersonController : MonoBehaviour
         Vector3 position = transform.position;
         float closestDistance = float.PositiveInfinity;
 
-        for (int i = 0; i < magnetizableSources.Length; i++)
+        // the registry follows levels streaming in and out, so surfaces in a newly loaded level count too
+        IReadOnlyList<GravitySourceComponent> sources = Registry<GravitySourceComponent>.All;
+        for (int i = 0; i < sources.Count; i++)
         {
-            GravitySourceComponent? source = magnetizableSources[i];
-            if (source == null || !source.isGravityEnabled)
+            GravitySourceComponent? source = sources[i];
+            if (source == null || !source.isMagnetized || !source.isGravityEnabled)
             {
                 continue;
             }

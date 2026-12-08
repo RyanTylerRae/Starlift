@@ -16,7 +16,13 @@ public class PlayerSpawner : MonoBehaviour
     public Vector3 spawnUpDirection = Vector3.up;
     public bool fadeInOnSpawn = true;
 
+    // off in ChX_Base, where LevelStreamer spawns the player at the booted level's PlayerSpawn instead
+    public bool spawnOnStart = true;
+
     private GameObject? checkpointRoot = null;
+
+    // the booted level's spawn - respawn falls back to it when there's no checkpoint
+    private PlayerSpawn? levelSpawn;
 
     public void SetCheckpoint(GameObject? checkpoint)
     {
@@ -25,27 +31,49 @@ public class PlayerSpawner : MonoBehaviour
 
     private void Start()
     {
-        // spawn the player for the first time
-        if (playerPrefab != null)
+        if (spawnOnStart)
         {
-            player = Instantiate(playerPrefab, transform.position + spawnOffset, GetSpawnBodyRotation());
+            SpawnPlayer(transform.position + spawnOffset, GetSpawnLookDirection(), GetSpawnUpDirection(), fadeInOnSpawn);
+        }
+    }
 
-            if (player.TryGetComponent(out FirstPersonController controller))
-            {
-                controller.SnapToView(GetSpawnLookDirection(), GetSpawnUpDirection());
-            }
+    public void SpawnAt(PlayerSpawn spawn)
+    {
+        levelSpawn = spawn;
+        SpawnPlayer(spawn.transform.position + spawnOffset, spawn.LookDirection, spawn.UpDirection, spawn.fadeInOnSpawn);
+    }
 
-            // register for death
-            playerEntity = player.GetComponentInChildren<Entity>();
-            if (playerEntity != null)
-            {
-                playerEntity.OnKilled += OnPlayerKilled;
-            }
+    private void SpawnPlayer(Vector3 position, Vector3 lookDirection, Vector3 upDirection, bool fadeIn)
+    {
+        if (playerPrefab == null || player != null)
+        {
+            return;
+        }
 
-            if (fadeInOnSpawn)
-            {
-                FadeInFromDeath(player);
-            }
+        player = Instantiate(playerPrefab, position, GetBodyRotation(lookDirection, upDirection, transform.forward));
+
+        // Instantiate puts the player in the active scene, which may be a level - keep it with the spawner
+        // so it survives that level unloading
+        if (player.scene != gameObject.scene)
+        {
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(player, gameObject.scene);
+        }
+
+        if (player.TryGetComponent(out FirstPersonController controller))
+        {
+            controller.SnapToView(lookDirection, upDirection);
+        }
+
+        // register for death
+        playerEntity = player.GetComponentInChildren<Entity>();
+        if (playerEntity != null)
+        {
+            playerEntity.OnKilled += OnPlayerKilled;
+        }
+
+        if (fadeIn)
+        {
+            FadeInFromDeath(player);
         }
     }
 
@@ -68,11 +96,18 @@ public class PlayerSpawner : MonoBehaviour
         Vector3 respawnLookDirection = GetSpawnLookDirection();
         Vector3 respawnUpDirection = GetSpawnUpDirection();
 
+        // a checkpoint or spawn in a level that has since unloaded compares equal to null here
         if (checkpointRoot != null)
         {
             respawnPosition = checkpointRoot.transform.position;
             respawnLookDirection = checkpointRoot.transform.forward;
             respawnUpDirection = checkpointRoot.transform.up;
+        }
+        else if (levelSpawn != null)
+        {
+            respawnPosition = levelSpawn.transform.position;
+            respawnLookDirection = levelSpawn.LookDirection;
+            respawnUpDirection = levelSpawn.UpDirection;
         }
 
         respawnPosition += spawnOffset;
@@ -149,11 +184,16 @@ public class PlayerSpawner : MonoBehaviour
 
     private Quaternion GetSpawnBodyRotation()
     {
-        Vector3 upDirection = GetSpawnUpDirection();
-        Vector3 bodyForward = Vector3.ProjectOnPlane(GetSpawnLookDirection(), upDirection);
+        return GetBodyRotation(GetSpawnLookDirection(), GetSpawnUpDirection(), transform.forward);
+    }
+
+    // the body stays upright on upDirection, facing the look direction flattened onto the floor
+    private static Quaternion GetBodyRotation(Vector3 lookDirection, Vector3 upDirection, Vector3 fallbackForward)
+    {
+        Vector3 bodyForward = Vector3.ProjectOnPlane(lookDirection, upDirection);
         if (bodyForward.sqrMagnitude < 0.0001f)
         {
-            bodyForward = Vector3.ProjectOnPlane(transform.forward, upDirection);
+            bodyForward = Vector3.ProjectOnPlane(fallbackForward, upDirection);
         }
 
         return Quaternion.LookRotation(bodyForward, upDirection);

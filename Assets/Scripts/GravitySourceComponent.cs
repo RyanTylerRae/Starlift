@@ -17,6 +17,16 @@ public abstract class GravitySourceComponent : MonoBehaviour
 
     private Coroutine? disableCoroutine;
 
+    protected virtual void OnEnable()
+    {
+        Registry<GravitySourceComponent>.Register(this);
+    }
+
+    protected virtual void OnDisable()
+    {
+        Registry<GravitySourceComponent>.Unregister(this);
+    }
+
     public abstract Vector3 GetGravityVector(Vector3 point);
 
     public abstract void Update();
