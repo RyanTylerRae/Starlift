@@ -98,6 +98,28 @@
 										</Action>
 									</ChildrenList>
 								</Event>
+								<Event Name="play_voice_sample" ID="{8D389AB8-B7B5-476B-8258-AE9BF74DA5AC}">
+									<ChildrenList>
+										<Action Name="" ID="{180A502C-A268-46DF-B9AB-E19D3C29F2CA}" ShortID="870282440">
+											<ReferenceList>
+												<Reference Name="Target">
+													<ObjectRef Name="voice_sample" ID="{16F747F7-24C1-4209-B3CB-4CF970E35BDC}" WorkUnitID="{C6853DD4-2788-423F-A974-124AFC8BB75D}"/>
+												</Reference>
+											</ReferenceList>
+										</Action>
+									</ChildrenList>
+								</Event>
+								<Event Name="play_voice_sample_radio" ID="{0655FD76-92AF-48A8-9D56-4E3F0320BF3F}">
+									<ChildrenList>
+										<Action Name="" ID="{A1A7B8EB-3EAC-42EC-B296-7CE4CE3935E8}" ShortID="171653032">
+											<ReferenceList>
+												<Reference Name="Target">
+													<ObjectRef Name="voice_sample_radio" ID="{2E097D6D-2F7F-4351-9EF0-9FA3BF2B9877}" WorkUnitID="{C6853DD4-2788-423F-A974-124AFC8BB75D}"/>
+												</Reference>
+											</ReferenceList>
+										</Action>
+									</ChildrenList>
+								</Event>
 							</ChildrenList>
 						</Folder>
 					</ChildrenList>

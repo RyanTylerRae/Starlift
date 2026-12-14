@@ -11,7 +11,9 @@ using UnityEditor;
 /// Companion drone that follows the player on its own. Decides where the drone should be and what it should
 /// look at each frame; DroneMotor does the flying. Created by PlayerDrone. Starts disabled and is enabled when
 /// the drone is activated - while disabled its Rigidbody is kinematic so sequences can animate it freely.
-/// Whenever any Scannable is scanned, the drone flies over to it, looks at it for a while, then returns.
+/// Whenever any Scannable is scanned, the drone flies over to it, looks at it for a while, then returns. If it's
+/// farther than scanLeashRadius from the player and they can't see it, it first teleports to just inside that
+/// radius, out of view, and flies in from there.
 /// </summary>
 [RequireComponent(typeof(DroneMotor))]
 public class DroneController : StateMachineComponent
@@ -32,10 +34,13 @@ public class DroneController : StateMachineComponent
     private const float minTeleportDistanceFraction = 0.4f;
     // how far past the screen edge (in viewport units) still counts as on-screen, so the drone's body is hidden too
     private const float offScreenMargin = 0.1f;
-    // how far either side of the scan target's direction the just-out-of-view candidates spread, in degrees
-    private const float offScreenSpreadAngle = 40f;
     // the drone counts as at its standoff point within this distance, on top of the hover wander
     private const float approachArriveMargin = 0.5f;
+    // how far out a leash teleport aims, as a fraction of scanLeashRadius - walls can pull it in closer
+    private const float leashSpotMinFraction = 0.85f;
+    private const float leashSpotMaxFraction = 0.95f;
+    // with no leash teleport spot found after this long, the drone flies to the scan target from where it is
+    private const float leashTeleportTimeout = 2f;
 
     [Header("Rubber Band")]
     // the drone can be anywhere within this distance of the player without being pulled back
@@ -91,13 +96,12 @@ public class DroneController : StateMachineComponent
     public float inspectDuration = 3f;
     // gives up on reaching a scanned object after this long
     public float approachTimeout = 12f;
-    // farther than this from a scanned object, or with no clear path to it, the drone first teleports to just
-    // out of the player's view on the side facing the object - unless the player can currently see the drone
-    public float approachTeleportDistance = 15f;
-    // how far past the screen edge (in viewport units) that teleport may place the drone
-    public float justOutOfViewMargin = 0.25f;
+    // farther than this from the player's eye when something is scanned, and out of their sight, the drone first
+    // teleports to just inside this distance, out of view, then flies to the scanned object
+    public float scanLeashRadius = 40f;
 
     private DroneMotor? motor;
+    private DroneVoice? voice;
     private SphereCollider? droneCollider;
     private FirstPersonController? playerController;
     private int defaultLayerMask = 0;
@@ -129,6 +133,7 @@ public class DroneController : StateMachineComponent
     private float crumbRecheckTimer = 0f;
 
     private bool hasTeleported = false;
+    private float leashTeleportTimer = 0f;
 
     private Transform? scanTarget;
     // the scan target's bounds centre in its own space, so the look point follows it if it moves
@@ -145,7 +150,8 @@ public class DroneController : StateMachineComponent
 
     public Transform? ScanTarget { get { return scanTarget; } }
 
-    public bool IsAtScanTarget { get { return stateMachine.GetCurrentState() == InspectState; } }
+    // false while a new scan target is pending: the drone may still be inspecting the previous one
+    public bool IsAtScanTarget { get { return pendingScanRoute == "" && stateMachine.GetCurrentState() == InspectState; } }
 
     // true from SetScanTarget until the drone finishes inspecting, gives up, or the target is cleared
     public bool IsBusyWithScanTarget
@@ -164,9 +170,8 @@ public class DroneController : StateMachineComponent
         scanTargetLocalCenter = target.InverseTransformPoint(GetBounds(target).center);
         scanStandoff = GetStandoffPoint(target);
 
-        bool isFar = Vector3.Distance(transform.position, scanStandoff) > approachTeleportDistance;
-        bool isBlocked = !HasClearPath(transform.position, scanStandoff);
-        pendingScanRoute = (isFar || isBlocked) && !IsSeenByPlayer() ? ApproachTeleportState : ApproachState;
+        bool isOutsideLeash = Vector3.Distance(transform.position, playerEye) > scanLeashRadius;
+        pendingScanRoute = isOutsideLeash && !IsSeenByPlayer() ? ApproachTeleportState : ApproachState;
     }
 
     public void ClearScanTarget()
@@ -216,6 +221,7 @@ public class DroneController : StateMachineComponent
     protected override void Start()
     {
         motor = GetComponent<DroneMotor>();
+        voice = GetComponent<DroneVoice>();
         defaultLayerMask = LayerMask.GetMask("Default");
 
         droneCollider = GetComponent<SphereCollider>();
@@ -333,8 +339,11 @@ public class DroneController : StateMachineComponent
         stateMachine.AddEdge(TeleportState, IdleState, () => hasTeleported || canSeePlayer);
 
         stateMachine.AddEdge(ApproachTeleportState, IdleState, () => scanTarget == null);
-        // the player can see the drone, so it can't vanish - fly there instead
-        stateMachine.AddEdge(ApproachTeleportState, ApproachState, () => hasTeleported || IsSeenByPlayer());
+        // the player can see the drone, so it can't vanish - fly there instead. Likewise if no spot turns up
+        stateMachine.AddEdge(ApproachTeleportState, ApproachState, () =>
+        {
+            return hasTeleported || IsSeenByPlayer() || leashTeleportTimer > leashTeleportTimeout;
+        });
 
         stateMachine.AddEdge(ApproachState, IdleState, () => scanTarget == null || approachTimer > approachTimeout);
         stateMachine.AddEdge(ApproachState, InspectState, () =>
@@ -375,6 +384,7 @@ public class DroneController : StateMachineComponent
         {
             pendingScanRoute = "";
             hasTeleported = false;
+            leashTeleportTimer = 0f;
         };
 
         stateMachine.GetState(ApproachState).OnEnterState += () =>
@@ -386,6 +396,11 @@ public class DroneController : StateMachineComponent
         stateMachine.GetState(InspectState).OnEnterState += () =>
         {
             inspectTimer = 0f;
+
+            if (voice != null)
+            {
+                voice.PlayScanLine();
+            }
         };
     }
 
@@ -440,7 +455,7 @@ public class DroneController : StateMachineComponent
         }
 
         // no valid spot this frame - try again with fresh candidates next frame
-        if (TryFindTeleportSpot(playerEye, false, out Vector3 spot))
+        if (TryFindTeleportSpot(playerEye, out Vector3 spot))
         {
             TeleportTo(spot);
         }
@@ -448,18 +463,15 @@ public class DroneController : StateMachineComponent
 
     private void UpdateApproachTeleport()
     {
+        leashTeleportTimer += Time.deltaTime;
+
         if (hasTeleported || IsSeenByPlayer())
         {
             return;
         }
 
-        // best: just off the screen edge nearest the target; then anywhere off-screen that can reach the target;
-        // then anywhere off-screen that can reach the player, and fly to the target from there
-        bool found = TryFindTeleportSpot(scanStandoff, true, out Vector3 spot)
-            || TryFindTeleportSpot(scanStandoff, false, out spot)
-            || TryFindTeleportSpot(playerEye, false, out spot);
-
-        if (found)
+        // no valid spot this frame - try again with fresh candidates next frame
+        if (TryFindLeashSpot(out Vector3 spot))
         {
             TeleportTo(spot);
         }
@@ -486,7 +498,7 @@ public class DroneController : StateMachineComponent
 
     private void TeleportNearPlayer()
     {
-        if (!TryFindTeleportSpot(playerEye, false, out Vector3 spot))
+        if (!TryFindTeleportSpot(playerEye, out Vector3 spot))
         {
             spot = GetComfortCenter();
         }
@@ -586,8 +598,11 @@ public class DroneController : StateMachineComponent
 
         outward.Normalize();
 
-        // start the sweep at the bounds' surface rather than the centre, so the target's own collider isn't in the way
-        Vector3 surface = bounds.center + outward * bounds.extents.magnitude;
+        // start the sweep at the bounds' surface rather than the centre, so the target's own collider isn't in the
+        // way. The box's own extent along outward, not its bounding sphere, which overshoots up to 1.7x for a cube
+        Vector3 extents = bounds.extents;
+        float surfaceDistance = Mathf.Abs(outward.x) * extents.x + Mathf.Abs(outward.y) * extents.y + Mathf.Abs(outward.z) * extents.z;
+        Vector3 surface = bounds.center + outward * surfaceDistance;
         float clearance = Mathf.Max(0f, droneRadius - pathCheckRadius) + teleportClearance;
         return SweepUntilBlocked(surface, outward, approachDistance, clearance);
     }
@@ -796,19 +811,13 @@ public class DroneController : StateMachineComponent
         return false;
     }
 
-    // a spot near the player that's off-screen, clear of geometry, and has a clear path to mustReach.
-    // hugScreenEdge: candidates sit just past the screen edge nearest mustReach, and the one closest to it wins.
-    // Otherwise candidates lean behind the player's view (and above them when there's an up), first valid wins
-    private bool TryFindTeleportSpot(Vector3 mustReach, bool hugScreenEdge, out Vector3 spot)
+    // a spot near the player that's off-screen, clear of geometry, and has a clear path to mustReach. Candidates
+    // lean behind the player's view (and above them when there's an up); the first valid one wins
+    private bool TryFindTeleportSpot(Vector3 mustReach, out Vector3 spot)
     {
         spot = Vector3.zero;
 
         Camera? playerCamera = playerController != null ? playerController.playerCamera : null;
-        if (hugScreenEdge && playerCamera == null)
-        {
-            return false;
-        }
-
         Vector3 viewForward = playerCamera != null ? playerCamera.transform.forward : transform.forward;
         Vector3 lean = -viewForward;
         if (!IsPlayerInZeroG())
@@ -818,30 +827,19 @@ public class DroneController : StateMachineComponent
 
         Vector3 comfortCenter = GetComfortCenter();
         float clearance = Mathf.Max(0f, droneRadius - pathCheckRadius) + teleportClearance;
-        bool found = false;
-        float bestDistance = float.MaxValue;
 
         for (int i = 0; i < teleportCandidateCount; i++)
         {
-            Vector3 origin = comfortCenter;
             Vector3 direction = Random.onUnitSphere + lean;
-
-            if (hugScreenEdge && playerCamera != null)
-            {
-                // cast from the camera so the candidate stays in the just-off-screen direction it was picked in
-                origin = playerCamera.transform.position;
-                direction = GetJustOffScreenDirection(playerCamera, mustReach);
-            }
-
             if (direction.sqrMagnitude < 0.0001f)
             {
                 continue;
             }
 
             float distance = comfortRadius * Random.Range(0.6f, 1f);
-            Vector3 candidate = SweepUntilBlocked(origin, direction.normalized, distance, clearance);
+            Vector3 candidate = SweepUntilBlocked(comfortCenter, direction.normalized, distance, clearance);
 
-            if (Vector3.Distance(candidate, origin) < comfortRadius * minTeleportDistanceFraction)
+            if (Vector3.Distance(candidate, comfortCenter) < comfortRadius * minTeleportDistanceFraction)
             {
                 continue;
             }
@@ -851,53 +849,58 @@ public class DroneController : StateMachineComponent
                 continue;
             }
 
-            if (!hugScreenEdge)
+            spot = candidate;
+            return true;
+        }
+
+        return false;
+    }
+
+    // a spot just inside scanLeashRadius of the player (or as far as walls allow), off-screen, clear of geometry,
+    // and not so close to the scan target that the drone would arrive without being seen to fly there. Prefers a
+    // spot with a clear path to the scan target, then one with a clear path to the player
+    private bool TryFindLeashSpot(out Vector3 spot)
+    {
+        spot = Vector3.zero;
+
+        Camera? playerCamera = playerController != null ? playerController.playerCamera : null;
+        float clearance = Mathf.Max(0f, droneRadius - pathCheckRadius) + teleportClearance;
+        bool hasFallback = false;
+
+        for (int i = 0; i < teleportCandidateCount; i++)
+        {
+            float distance = scanLeashRadius * Random.Range(leashSpotMinFraction, leashSpotMaxFraction);
+            Vector3 candidate = SweepUntilBlocked(playerEye, Random.onUnitSphere, distance, clearance);
+
+            if (Vector3.Distance(candidate, playerEye) < comfortRadius * minTeleportDistanceFraction)
+            {
+                continue;
+            }
+
+            if (Vector3.Distance(candidate, scanStandoff) < comfortRadius)
+            {
+                continue;
+            }
+
+            if (IsOnScreen(playerCamera, candidate) || IsOverlappingSomething(candidate))
+            {
+                continue;
+            }
+
+            if (HasClearPath(candidate, scanStandoff))
             {
                 spot = candidate;
                 return true;
             }
 
-            float distanceToGoal = Vector3.Distance(candidate, mustReach);
-            if (distanceToGoal < bestDistance)
+            if (!hasFallback && HasClearPath(candidate, playerEye))
             {
-                bestDistance = distanceToGoal;
                 spot = candidate;
-                found = true;
+                hasFallback = true;
             }
         }
 
-        return found;
-    }
-
-    // a direction just past the edge of the screen, on the side facing toward point (spread a little at random)
-    private Vector3 GetJustOffScreenDirection(Camera playerCamera, Vector3 point)
-    {
-        Vector3 viewport = playerCamera.WorldToViewportPoint(point);
-        Vector2 fromCentre = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
-
-        // behind the camera the projection is mirrored
-        if (viewport.z < 0f)
-        {
-            fromCentre = -fromCentre;
-        }
-
-        if (fromCentre.sqrMagnitude < 0.0001f)
-        {
-            fromCentre = Random.insideUnitCircle;
-        }
-
-        fromCentre = Quaternion.Euler(0f, 0f, Random.Range(-offScreenSpreadAngle, offScreenSpreadAngle)) * fromCentre;
-
-        float largestAxis = Mathf.Max(Mathf.Abs(fromCentre.x), Mathf.Abs(fromCentre.y));
-        if (largestAxis < 0.0001f)
-        {
-            return Vector3.zero;
-        }
-
-        // push out to just past the screen edge
-        float margin = offScreenMargin + Random.Range(0f, justOutOfViewMargin);
-        Vector2 edgePoint = new Vector2(0.5f, 0.5f) + fromCentre * ((0.5f + margin) / largestAxis);
-        return playerCamera.ViewportPointToRay(new Vector3(edgePoint.x, edgePoint.y, 0f)).direction;
+        return hasFallback;
     }
 
     private bool IsOnScreen(Camera? playerCamera, Vector3 position)

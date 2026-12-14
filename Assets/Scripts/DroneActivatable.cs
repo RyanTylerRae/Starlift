@@ -43,7 +43,7 @@ public class DroneActivatable : MonoBehaviour
 
         if (drone == null)
         {
-            drone = FindAnyObjectByType<DroneController>();
+            drone = StarliftStatics.FindDrone();
         }
 
         bool isDroneTarget = drone != null && drone.isActiveAndEnabled && drone.ScanTarget == transform && drone.IsBusyWithScanTarget;

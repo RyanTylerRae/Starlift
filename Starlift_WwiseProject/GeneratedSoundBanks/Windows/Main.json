@@ -10,7 +10,7 @@
     "Type": "User",
     "GUID": "{65A5C50A-9032-4D7E-BDBE-CA260E9DA9A5}",
     "Language": "SFX",
-    "Hash": "{4EC1226E-673D-E06D-673A-431928A8D4B0}",
+    "Hash": "{7F637C08-B936-18D2-BC6A-08EBA1562DEB}",
     "ObjectPath": "\\SoundBanks\\Default Work Unit\\Main",
     "ShortName": "Main",
     "Path": "Main.bnk",
@@ -46,6 +46,14 @@
       "Location": "Memory",
       "ShortName": "prototype_Cryopod_StasisFailure.wav",
       "CachePath": "92/{9217EF13-F054-D62D-2727-61AE84406CF5}.wem"
+     },
+     {
+      "Id": "381979319",
+      "Language": "SFX",
+      "Streaming": "false",
+      "Location": "Memory",
+      "ShortName": "line_1B_isee.wav",
+      "CachePath": "42/{426E75D3-6E14-AE0D-D7BA-F2A2CD049822}.wem"
      },
      {
       "Id": "401349144",
@@ -150,6 +158,14 @@
       "Location": "Memory",
       "ShortName": "Blastwave_FX_FireOxygenMask_S08ER.174.wav",
       "CachePath": "D0/{D03F23BB-7103-F268-7323-5F635C673B95}.wem"
+     },
+     {
+      "Id": "932554736",
+      "Language": "SFX",
+      "Streaming": "false",
+      "Location": "Memory",
+      "ShortName": "line_1B_isee - Copy.wav",
+      "CachePath": "85/{85CD7021-ABB7-C84A-3123-6CA1AB029D5D}.wem"
      },
      {
       "Id": "987918517",
@@ -467,6 +483,34 @@
       ]
      },
      {
+      "Id": "2512900029",
+      "Name": "play_voice_sample",
+      "ObjectPath": "\\Events\\Default Work Unit\\dialogue\\prototype\\play_voice_sample",
+      "GUID": "{8D389AB8-B7B5-476B-8258-AE9BF74DA5AC}",
+      "DurationType": "OneShot",
+      "DurationMin": "7.2",
+      "DurationMax": "7.2",
+      "MediaRefs": [
+       {
+        "Id": "381979319"
+       }
+      ]
+     },
+     {
+      "Id": "3789229977",
+      "Name": "play_voice_sample_radio",
+      "ObjectPath": "\\Events\\Default Work Unit\\dialogue\\prototype\\play_voice_sample_radio",
+      "GUID": "{0655FD76-92AF-48A8-9D56-4E3F0320BF3F}",
+      "DurationType": "OneShot",
+      "DurationMin": "7.2",
+      "DurationMax": "7.2",
+      "MediaRefs": [
+       {
+        "Id": "932554736"
+       }
+      ]
+     },
+     {
       "Id": "2817166606",
       "Name": "stop_blend_breathing",
       "ObjectPath": "\\Events\\Default Work Unit\\stop_blend_breathing",
@@ -527,6 +571,6 @@
     ]
    }
   ],
-  "FileHash": "{1C0ABF9F-594F-D432-4F56-1E61772A9C52}"
+  "FileHash": "{B1DCCB1E-AEBB-29C2-C142-F532D4A02954}"
  }
 }

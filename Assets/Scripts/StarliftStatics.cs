@@ -55,7 +55,8 @@ public static class StarliftStatics
             return playerDrone.Drone;
         }
 
-        return null;
+        // a player without PlayerDrone uses the drone placed in the level
+        return UnityEngine.Object.FindAnyObjectByType<DroneController>();
     }
 
     public static GameObject FindRoot(GameObject gameObject)

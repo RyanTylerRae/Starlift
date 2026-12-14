@@ -475,6 +475,7 @@ GameObject:
   - component: {fileID: 8634267903813285103}
   - component: {fileID: 7171067242701909960}
   - component: {fileID: 2464839848323361261}
+  - component: {fileID: 5520567636440680316}
   m_Layer: 0
   m_Name: '[ MANAGERS ]'
   m_TagString: Untagged
@@ -550,6 +551,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c46fcd8a5f9b1ab47bd9815d4a54b890, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &5520567636440680316
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7142062532740258633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72f895c00a4b7bb47a8629ca4078b7c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneManager
 --- !u!1 &7375644189138911788
 GameObject:
   m_ObjectHideFlags: 0
@@ -600,6 +613,7 @@ MonoBehaviour:
   spawnLookDirection: {x: 0, y: 0, z: 1}
   spawnUpDirection: {x: 0, y: 1, z: 0}
   fadeInOnSpawn: 1
+  spawnOnStart: 1
 --- !u!1 &8264830887138964624
 GameObject:
   m_ObjectHideFlags: 0

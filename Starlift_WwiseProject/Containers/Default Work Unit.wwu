@@ -380,6 +380,53 @@
 												<ActiveSource Name="prototype_Cryopod_StasisFailure" ID="{3FA9F5CE-587F-4281-B12B-5554909D1D79}" Platform="Linked"/>
 											</ActiveSourceList>
 										</Sound>
+										<Sound Name="voice_sample" ID="{16F747F7-24C1-4209-B3CB-4CF970E35BDC}" ShortID="33122502">
+											<PropertyList>
+												<Property Name="3DSpatialization" Type="int16" Value="1"/>
+											</PropertyList>
+											<ReferenceList>
+												<Reference Name="Conversion">
+													<ObjectRef Name="Default Conversion Settings" ID="{6D1B890C-9826-4384-BF07-C15223E9FB56}" WorkUnitID="{3457FE58-04C3-40B4-B48A-2AB679895086}"/>
+												</Reference>
+												<Reference Name="OutputBus">
+													<ObjectRef Name="Main Audio Bus" ID="{1514A4D8-1DA6-412A-A17E-75CA0C2149F3}" WorkUnitID="{C840A09C-5D6F-43F1-805E-F18B55BB2D9F}"/>
+												</Reference>
+											</ReferenceList>
+											<ChildrenList>
+												<AudioFileSource Name="line_1B_isee" ID="{FC88AE60-C519-4FF6-A363-0C7F8930DE68}">
+													<Language>SFX</Language>
+													<AudioFile>line_1B_isee.wav</AudioFile>
+													<MediaIDList>
+														<MediaID ID="381979319"/>
+													</MediaIDList>
+												</AudioFileSource>
+											</ChildrenList>
+											<ActiveSourceList>
+												<ActiveSource Name="line_1B_isee" ID="{FC88AE60-C519-4FF6-A363-0C7F8930DE68}" Platform="Linked"/>
+											</ActiveSourceList>
+										</Sound>
+										<Sound Name="voice_sample_radio" ID="{2E097D6D-2F7F-4351-9EF0-9FA3BF2B9877}" ShortID="616736320">
+											<ReferenceList>
+												<Reference Name="Conversion">
+													<ObjectRef Name="Default Conversion Settings" ID="{6D1B890C-9826-4384-BF07-C15223E9FB56}" WorkUnitID="{3457FE58-04C3-40B4-B48A-2AB679895086}"/>
+												</Reference>
+												<Reference Name="OutputBus">
+													<ObjectRef Name="Main Audio Bus" ID="{1514A4D8-1DA6-412A-A17E-75CA0C2149F3}" WorkUnitID="{C840A09C-5D6F-43F1-805E-F18B55BB2D9F}"/>
+												</Reference>
+											</ReferenceList>
+											<ChildrenList>
+												<AudioFileSource Name="line_1B_isee - Copy" ID="{A321FFAB-0909-4221-9A02-D726B8296F23}">
+													<Language>SFX</Language>
+													<AudioFile>line_1B_isee - Copy.wav</AudioFile>
+													<MediaIDList>
+														<MediaID ID="932554736"/>
+													</MediaIDList>
+												</AudioFileSource>
+											</ChildrenList>
+											<ActiveSourceList>
+												<ActiveSource Name="line_1B_isee - Copy" ID="{A321FFAB-0909-4221-9A02-D726B8296F23}" Platform="Linked"/>
+											</ActiveSourceList>
+										</Sound>
 									</ChildrenList>
 								</Folder>
 							</ChildrenList>

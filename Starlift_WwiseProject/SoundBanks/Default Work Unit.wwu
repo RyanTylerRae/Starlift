@@ -12,9 +12,11 @@
 						<ObjectRef Name="play_footstep_soft" ID="{C4C3DBDA-DD92-43F6-A396-51502FE819E1}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="play_tank_used" ID="{EBE31FA0-FCBF-44FC-955E-789D3B2CC413}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="dialogue" ID="{6523DB30-1AAB-470D-A210-25C87436D304}" WorkUnitID="{C6853DD4-2788-423F-A974-124AFC8BB75D}" Origin="Manual" Filter="7"/>
+						<ObjectRef Name="play_voice_sample" ID="{8D389AB8-B7B5-476B-8258-AE9BF74DA5AC}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="play_mine_explosion" ID="{F25D462A-1D31-4787-AD63-63FA2DA64B33}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="stop_blend_breathing" ID="{963C0590-F3CE-47C0-9F7C-3BBD2F47FD43}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="play_thrust_stop" ID="{FEA3D985-B3F5-47DB-9FCB-CD7FE628E9E5}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
+						<ObjectRef Name="play_voice_sample_radio" ID="{0655FD76-92AF-48A8-9D56-4E3F0320BF3F}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="stop_thrust_forward_loop" ID="{E1D3327C-52D4-4A75-8F03-BD873D702027}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="play_mine_beep_far" ID="{9F2BA2A0-7103-4A82-8FA4-A5CD37380FCD}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
 						<ObjectRef Name="play_magnetized" ID="{FCEE740D-DD59-4AB5-B87B-3A8EB03E9617}" WorkUnitID="{2C7C081E-1BAB-4D21-BFE0-5058D8E44919}" Origin="Manual" Filter="7"/>
