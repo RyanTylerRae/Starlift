@@ -9,8 +9,8 @@ using UnityEditor;
 
 /// <summary>
 /// Companion drone that follows the player on its own. Decides where the drone should be and what it should
-/// look at each frame; DroneMotor does the flying. Starts disabled in the level and is enabled when the drone
-/// is activated - while disabled its Rigidbody is kinematic so sequences can animate it freely.
+/// look at each frame; DroneMotor does the flying. Created by PlayerDrone. Starts disabled and is enabled when
+/// the drone is activated - while disabled its Rigidbody is kinematic so sequences can animate it freely.
 /// Whenever any Scannable is scanned, the drone flies over to it, looks at it for a while, then returns.
 /// </summary>
 [RequireComponent(typeof(DroneMotor))]
@@ -45,6 +45,12 @@ public class DroneController : StateMachineComponent
     // while the player is in gravity or on a surface, the comfort zone is centred this far above their eye
     // (along their up). In zero-G it's centred on the eye, since there's no meaningful up
     public float heightAbovePlayer = 1.5f;
+
+    [Header("Personal Space")]
+    // while idle, if the drone ends up closer than this to the player's eye it backs off
+    public float tooCloseRadius = 2f;
+    // how far from the player's eye it backs off to - keep it above tooCloseRadius plus the hover wander
+    public float backOffRadius = 3.5f;
 
     [Header("Follow")]
     // past this distance the band lets go and the drone flies straight back toward the player
@@ -133,6 +139,8 @@ public class DroneController : StateMachineComponent
     private float approachTimer = 0f;
     private float inspectTimer = 0f;
 
+    private bool spawnNearPlayer = false;
+
     public bool CanSeePlayer { get { return canSeePlayer; } }
 
     public Transform? ScanTarget { get { return scanTarget; } }
@@ -165,6 +173,13 @@ public class DroneController : StateMachineComponent
     {
         scanTarget = null;
         pendingScanRoute = "";
+    }
+
+    // call before the drone's first frame: it starts somewhere off-screen near the player instead of where it
+    // was created
+    public void SpawnNearPlayer()
+    {
+        spawnNearPlayer = true;
     }
 
     private void OnEnable()
@@ -215,6 +230,12 @@ public class DroneController : StateMachineComponent
         wanderSeedZ = Random.Range(0f, 100f);
 
         base.Start();
+
+        // before the state machine starts, so Idle anchors on the new spot rather than where the drone was created
+        if (spawnNearPlayer && TryUpdatePlayerInfo())
+        {
+            TeleportNearPlayer();
+        }
 
         // the drone always runs once it's enabled, whatever startAutomatically says in the inspector
         StartStateMachine();
@@ -376,6 +397,7 @@ public class DroneController : StateMachineComponent
         }
 
         PullAnchorIntoComfortZone();
+        PushAnchorOutOfPersonalSpace();
         SetDestination(idleAnchor);
         motor.SetLookTarget(playerEye, playerUp);
     }
@@ -462,6 +484,16 @@ public class DroneController : StateMachineComponent
         motor.SetLookTarget(GetScanTargetLookPoint(), playerUp);
     }
 
+    private void TeleportNearPlayer()
+    {
+        if (!TryFindTeleportSpot(playerEye, false, out Vector3 spot))
+        {
+            spot = GetComfortCenter();
+        }
+
+        TeleportTo(spot);
+    }
+
     private void TeleportTo(Vector3 spot)
     {
         motor?.Teleport(spot);
@@ -482,6 +514,31 @@ public class DroneController : StateMachineComponent
 
         float pull = 1f - Mathf.Exp(-rubberBandStrength * stretch * Time.deltaTime);
         idleAnchor = Vector3.Lerp(idleAnchor, GetComfortEdgePoint(center, idleAnchor), pull);
+    }
+
+    // once the player is within tooCloseRadius of the drone, moves the anchor out to backOffRadius directly away
+    // from them. The gap between the two radii keeps it from twitching back and forth at the boundary
+    private void PushAnchorOutOfPersonalSpace()
+    {
+        Vector3 fromPlayer = transform.position - playerEye;
+        if (fromPlayer.magnitude >= tooCloseRadius)
+        {
+            return;
+        }
+
+        Vector3 direction = fromPlayer;
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            direction = idleAnchor - playerEye;
+        }
+
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            direction = playerUp;
+        }
+
+        float clearance = Mathf.Max(0f, droneRadius - pathCheckRadius) + teleportClearance;
+        idleAnchor = SweepUntilBlocked(playerEye, direction.normalized, backOffRadius, clearance);
     }
 
     private Vector3 GetComfortCenter()
@@ -999,6 +1056,10 @@ public class DroneController : StateMachineComponent
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(GetComfortCenter(), comfortRadius);
             Gizmos.DrawSphere(idleAnchor, 0.08f);
+
+            Gizmos.color = new Color(1f, 0.3f, 0.3f);
+            Gizmos.DrawWireSphere(playerEye, tooCloseRadius);
+            Gizmos.DrawWireSphere(playerEye, backOffRadius);
         }
 
         if (state == RegroupState && hasRegroupTarget)

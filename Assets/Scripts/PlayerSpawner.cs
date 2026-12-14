@@ -145,6 +145,11 @@ public class PlayerSpawner : MonoBehaviour
             entity.Respawn();
         }
 
+        if (player.TryGetComponent<PlayerDrone>(out PlayerDrone playerDrone))
+        {
+            playerDrone.OnPlayerRespawned();
+        }
+
         FadeInFromDeath(player);
     }
 

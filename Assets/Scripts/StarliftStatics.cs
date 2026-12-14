@@ -47,6 +47,17 @@ public static class StarliftStatics
         return null;
     }
 
+    public static DroneController? FindDrone()
+    {
+        GameObject? player = FindPlayer();
+        if (player != null && player.TryGetComponent(out PlayerDrone playerDrone))
+        {
+            return playerDrone.Drone;
+        }
+
+        return null;
+    }
+
     public static GameObject FindRoot(GameObject gameObject)
     {
         while (gameObject.transform.parent != null)

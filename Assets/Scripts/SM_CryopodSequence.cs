@@ -15,7 +15,6 @@ public class SM_CryopodSequence : StateMachineComponent
     public float lookConePitchHalfAngle = 30f;
 
     // after the zoom prompt the player scans the drone, which plays droneSequence before everything unlocks
-    public Scannable? droneScannable;
     public DirectedSequence? droneSequence;
 
     // fires once droneSequence has finished - wire the drone's activation here (e.g. DroneController.enabled),
@@ -29,6 +28,8 @@ public class SM_CryopodSequence : StateMachineComponent
     // hidden separately from the main HUD - it stays hidden for the whole sequence, including after Complete
     private OxygenBarWidget? oxygenBarWidget = null;
     private Task? fadeTask = null;
+    // the drone belongs to the player, so it's looked up when needed rather than referenced from the level
+    private Scannable? droneScannable = null;
 
     private void TryResolvePlayerReferences()
     {
@@ -41,6 +42,21 @@ public class SM_CryopodSequence : StateMachineComponent
         {
             screenFader = fader;
         }
+    }
+
+    private bool IsDroneScanned()
+    {
+        if (droneScannable == null)
+        {
+            DroneController? drone = StarliftStatics.FindDrone();
+            if (drone != null && drone.TryGetComponent(out Scannable scannable))
+            {
+                droneScannable = scannable;
+            }
+        }
+
+        // no drone to scan - don't hold the sequence up
+        return droneScannable == null || droneScannable.IsScanned;
     }
 
     private void SetAllControlsEnabled(bool enabled)
@@ -116,7 +132,7 @@ public class SM_CryopodSequence : StateMachineComponent
 
         stateMachine.AddEdge("ZoomPrompt", "Scan", () => playerController != null && playerController.IsZoomHeld);
 
-        stateMachine.AddEdge("Scan", "DroneSequence", () => droneScannable == null || droneScannable.IsScanned);
+        stateMachine.AddEdge("Scan", "DroneSequence", IsDroneScanned);
 
         stateMachine.AddEdge("DroneSequence", "Complete", () => IsSequenceFinished(droneSequence));
 
