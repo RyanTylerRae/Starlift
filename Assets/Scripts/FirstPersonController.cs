@@ -521,7 +521,7 @@ public class FirstPersonController : MonoBehaviour
             var cameraData = cameraFollowObject.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;
 
-            mainCamera.farClipPlane = 1500.0f;
+            mainCamera.farClipPlane = 4000.0f;
 
             FogCamera fogCamera = mainCamera.AddComponent<FogCamera>();
             fogCamera.fogStartDistance = 75.0f;

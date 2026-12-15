@@ -1,5 +1,14 @@
 Shader "Skybox/Sky_Space"
 {
+    Properties
+    {
+        // all black by default, which leaves just the stars
+        _SkyColor ("Sky Color", Color) = (0, 0, 0, 1)
+        _GlowColor ("Glow Color", Color) = (0, 0, 0, 1)
+        _GlowDirection ("Glow Direction (world)", Vector) = (0, 0, 1, 0)
+        _GlowPower ("Glow Falloff", Range(1, 32)) = 4
+    }
+
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Skybox" "PreviewType"="Skybox" }
@@ -12,6 +21,13 @@ Shader "Skybox/Sky_Space"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _SkyColor;
+                float4 _GlowColor;
+                float4 _GlowDirection;
+                float _GlowPower;
+            CBUFFER_END
 
             struct Attributes
             {
@@ -72,7 +88,9 @@ Shader "Skybox/Sky_Space"
                 float star_mask = ceil(noise_coarse - 0.75);
                 float stars = star_mask * smoothstep(0.3, 1.0, noise_fine);
 
-                return half4(stars, stars, stars, 1.0);
+                float glow = pow(saturate(dot(dir, normalize(_GlowDirection.xyz)) * 0.5 + 0.5), _GlowPower);
+                float3 color = _SkyColor.rgb + _GlowColor.rgb * glow + stars;
+                return half4(color, 1.0);
             }
             ENDHLSL
         }
