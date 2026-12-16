@@ -266,6 +266,24 @@ public class FirstPersonController : MonoBehaviour
     private float lookConePitchHalfAngle = 0f;
     private float lookConeYaw = 0f;
     private float lookConePitchCenter = 0f;
+    // ZeroG has no up axis to measure yaw and pitch from, so there the cone is a round one around this
+    // world direction, lookConeYawHalfAngle wide
+    private Vector3 lookConeDirection = Vector3.forward;
+
+    private bool isTurningLook = false;
+    private Vector3 lookTurnStartDirection = Vector3.forward;
+    private Vector3 lookTurnEndDirection = Vector3.forward;
+    private float lookTurnDuration = 0f;
+    private float lookTurnElapsed = 0f;
+    public bool IsTurningLook { get { return isTurningLook; } }
+
+    private float cameraShakeTimeLeft = 0f;
+    private float cameraShakeUpdateInterval = 0f;
+    private float cameraShakeUpdateTimer = 0f;
+    private Vector3 cameraShakePositionHalfExtents = Vector3.zero;
+    private Vector3 cameraShakeRotationHalfExtents = Vector3.zero;
+    private Vector3 cameraShakePositionOffset = Vector3.zero;
+    private Vector3 cameraShakeRotationOffset = Vector3.zero;
 
     public void SetLookEnabled(bool enabled)
     {
@@ -317,13 +335,82 @@ public class FirstPersonController : MonoBehaviour
         isLookConeActive = true;
         lookConeYawHalfAngle = Mathf.Max(0f, yawHalfAngle);
         lookConePitchHalfAngle = Mathf.Max(0f, pitchHalfAngle);
-        lookConeYaw = 0f;
-        lookConePitchCenter = xRotation;
+        RecenterLookCone();
     }
 
     public void ClearLookCone()
     {
         isLookConeActive = false;
+        isTurningLook = false;
+    }
+
+    private void RecenterLookCone()
+    {
+        lookConeYaw = 0f;
+        lookConePitchCenter = xRotation;
+        lookConeDirection = cameraArm != null ? cameraArm.transform.forward : transform.forward;
+    }
+
+    // turns the view to face targetPosition as seen from here, ignoring look input until it gets there.
+    // The target isn't tracked after that - follow up with SetLookCone to keep the player looking near it
+    public void TurnLookToward(Vector3 targetPosition, float duration)
+    {
+        if (cameraArm == null)
+        {
+            return;
+        }
+
+        Vector3 toTarget = targetPosition - cameraArm.transform.position;
+        if (toTarget.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+
+        isLookConeActive = false;
+        isTurningLook = true;
+        lookTurnStartDirection = cameraArm.transform.forward;
+        lookTurnEndDirection = toTarget.normalized;
+        lookTurnDuration = duration;
+        lookTurnElapsed = 0f;
+    }
+
+    private void UpdateLookTurn()
+    {
+        lookTurnElapsed += Time.deltaTime;
+        float progress = lookTurnDuration > 0f ? Mathf.Clamp01(lookTurnElapsed / lookTurnDuration) : 1f;
+        FaceLookDirection(Vector3.Slerp(lookTurnStartDirection, lookTurnEndDirection, Mathf.SmoothStep(0f, 1f, progress)));
+
+        if (progress >= 1f)
+        {
+            isTurningLook = false;
+        }
+    }
+
+    // the body takes all of the rotation in ZeroG (keeping its roll); otherwise it only takes the heading
+    // and the camera arm takes the pitch
+    private void FaceLookDirection(Vector3 direction)
+    {
+        if (cameraArm == null)
+        {
+            return;
+        }
+
+        if (movementMode == ControllerMovementMode.ZeroG)
+        {
+            Quaternion.FromToRotation(cameraArm.transform.forward, direction).ToAngleAxis(out float angle, out Vector3 axis);
+            transform.RotateAround(transform.TransformPoint(eyePivotLocal), axis, angle);
+            return;
+        }
+
+        Vector3 up = transform.up;
+        Vector3 heading = Vector3.ProjectOnPlane(direction, up);
+        if (heading.sqrMagnitude > 0.0001f)
+        {
+            transform.Rotate(up, Vector3.SignedAngle(transform.forward, heading, up), Space.World);
+        }
+
+        xRotation = Mathf.Clamp(Vector3.SignedAngle(transform.forward, direction, transform.right), -maxLookAngle, maxLookAngle);
+        cameraArm.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
     }
 
     // snaps the body to stand along upDirection and the view to face lookDirection: the body takes
@@ -359,12 +446,10 @@ public class FirstPersonController : MonoBehaviour
             body.angularVelocity = Vector3.zero;
         }
 
-        lookConeYaw = 0f;
-        lookConePitchCenter = xRotation;
-
         if (cameraArm != null)
         {
             cameraArm.transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
+            RecenterLookCone();
 
             if (cameraFollowTransform != null)
             {
@@ -696,6 +781,12 @@ public class FirstPersonController : MonoBehaviour
                 xRotation = 0f;
             }
         }
+
+        // yaw and pitch are measured differently in each mode, so carry the cone over from the current view
+        if (isLookConeActive)
+        {
+            RecenterLookCone();
+        }
     }
 
     void Update()
@@ -889,6 +980,7 @@ public class FirstPersonController : MonoBehaviour
 
         ApplyCameraZoom();
         ApplyCameraWander();
+        ApplyCameraShake();
     }
 
     // smoothly lerps fieldOfView toward the zoom target; zoomFraction (0..1) tracks the lerped
@@ -1238,6 +1330,12 @@ public class FirstPersonController : MonoBehaviour
             return;
         }
 
+        if (isTurningLook)
+        {
+            UpdateLookTurn();
+            return;
+        }
+
         if (!canLook)
         {
             return;
@@ -1304,6 +1402,21 @@ public class FirstPersonController : MonoBehaviour
         yawDelta = yaw - lookConeYaw;
         lookConeYaw = yaw;
         pitch = lookConePitchCenter + pitchOffset;
+    }
+
+    private void ClampZeroGLookToCone()
+    {
+        if (cameraArm == null)
+        {
+            return;
+        }
+
+        Vector3 lookDirection = cameraArm.transform.forward;
+        float anglePastEdge = Vector3.Angle(lookDirection, lookConeDirection) - lookConeYawHalfAngle;
+        if (anglePastEdge > 0f)
+        {
+            FaceLookDirection(Vector3.RotateTowards(lookDirection, lookConeDirection, anglePastEdge * Mathf.Deg2Rad, 0f));
+        }
     }
 
     private void HandleGrounded()
@@ -1834,7 +1947,12 @@ public class FirstPersonController : MonoBehaviour
             return;
         }
 
-        if (!canLook)
+        if (isTurningLook)
+        {
+            UpdateLookTurn();
+        }
+
+        if (!canLook || isTurningLook)
         {
             _pendingRollTorque = Vector3.zero;
             _pendingAutoRollAcceleration = Vector3.zero;
@@ -1871,6 +1989,11 @@ public class FirstPersonController : MonoBehaviour
             // Cache look values for external use
             LastLookX = lookX;
             LastLookY = lookY;
+        }
+
+        if (isLookConeActive)
+        {
+            ClampZeroGLookToCone();
         }
 
         float rotateLeftInput = rotateLeftAction?.ReadValue<float>() ?? 0f;
@@ -2060,34 +2183,45 @@ public class FirstPersonController : MonoBehaviour
         }
     }
 
-    public void TriggerCameraShake(float duration, float magnitude, int delayMs)
+    // each half extent is the furthest the camera moves (meters) or turns (degrees) either way on that axis;
+    // new offsets are picked every updateInterval seconds
+    public void TriggerCameraShake(float duration, Vector3 positionHalfExtents, Vector3 rotationHalfExtents, float updateInterval)
     {
-        StartCoroutine(DoCameraShake(duration, magnitude, delayMs));
+        cameraShakeTimeLeft = duration;
+        cameraShakePositionHalfExtents = positionHalfExtents;
+        cameraShakeRotationHalfExtents = rotationHalfExtents;
+        cameraShakeUpdateInterval = updateInterval;
+        cameraShakeUpdateTimer = 0f;
     }
 
-    private IEnumerator DoCameraShake(float duration, float magnitude, int delayMs)
+    // added on top of the finished camera pose each frame and never fed back into the follow state, so the
+    // camera is exactly where it should be once the shake ends
+    private void ApplyCameraShake()
     {
-        if (playerCamera == null)
+        if (cameraFollowTransform == null || cameraShakeTimeLeft <= 0f)
         {
-            yield break;
+            return;
         }
 
-        Vector3 originalPos = playerCamera.transform.localPosition;
-        float elapsed = 0.0f;
-        float delaySeconds = delayMs / 1000.0f;
-
-        while (elapsed < duration)
+        cameraShakeTimeLeft -= Time.deltaTime;
+        cameraShakeUpdateTimer -= Time.deltaTime;
+        if (cameraShakeUpdateTimer <= 0f)
         {
-            float x = UnityEngine.Random.Range(-1f, 1f) * magnitude;
-            float y = UnityEngine.Random.Range(-1f, 1f) * magnitude;
-
-            playerCamera.transform.localPosition = originalPos + new Vector3(x, y, 0);
-
-            yield return new WaitForSeconds(delaySeconds);
-            elapsed += delaySeconds;
+            cameraShakeUpdateTimer = cameraShakeUpdateInterval;
+            cameraShakePositionOffset = GetRandomOffset(cameraShakePositionHalfExtents);
+            cameraShakeRotationOffset = GetRandomOffset(cameraShakeRotationHalfExtents);
         }
 
-        playerCamera.transform.localPosition = originalPos;
+        cameraFollowTransform.position += cameraFollowTransform.rotation * cameraShakePositionOffset;
+        cameraFollowTransform.rotation *= Quaternion.Euler(cameraShakeRotationOffset);
+    }
+
+    private static Vector3 GetRandomOffset(Vector3 halfExtents)
+    {
+        return new Vector3(
+            UnityEngine.Random.Range(-halfExtents.x, halfExtents.x),
+            UnityEngine.Random.Range(-halfExtents.y, halfExtents.y),
+            UnityEngine.Random.Range(-halfExtents.z, halfExtents.z));
     }
 
     private bool TryGetObstacleHit(Vector3 startPosition, Vector3 movementDelta, GravitySourceComponent gravitySource, out float hitDistance, out Vector3 hitNormal, out Collider? hitCollider)

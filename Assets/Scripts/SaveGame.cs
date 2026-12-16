@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 [Serializable]
 public class SaveGameData
 {
-    public int maxOxygenTankCount = 3;
+    public int maxOxygenTankCount = 1;
     public List<string> foundCollectibles = new();
 }
 
