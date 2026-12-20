@@ -25,19 +25,4 @@ public class PlayerProxy : MonoBehaviour
 
         return playerController;
     }
-
-    public void SetZoomDistanceShort()
-    {
-        GetPlayerController()?.SetZoomDistanceShort();
-    }
-
-    public void SetZoomDistanceMedium()
-    {
-        GetPlayerController()?.SetZoomDistanceMedium();
-    }
-
-    public void SetZoomDistanceFar()
-    {
-        GetPlayerController()?.SetZoomDistanceFar();
-    }
 }

@@ -56,7 +56,7 @@ public class VersionStamp : MonoBehaviour
         versionText.textWrappingMode = TextWrappingModes.NoWrap;
         versionText.overflowMode = TextOverflowModes.Overflow;
         versionText.raycastTarget = false;
-        versionText.text = $"build version {Application.version}";
+        versionText.text = $"v{Application.version}";
 
         RectTransform textRect = versionText.rectTransform;
         textRect.anchorMin = new Vector2(1.0f, 0.0f);

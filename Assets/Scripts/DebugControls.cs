@@ -15,17 +15,20 @@ public class DebugControls : MonoBehaviour
     {
         if (!isInitialized)
         {
+            // the player is spawned once the first level has streamed in, so keep looking until it exists
             PlayerInput? playerInput = Object.FindFirstObjectByType<PlayerInput>(FindObjectsInactive.Exclude);
-            if (playerInput != null)
+            if (playerInput == null)
             {
-                InputActionMap? debugMap = playerInput.actions.FindActionMap("DEBUG");
-                if (debugMap != null)
-                {
-                    debugMap.Enable();
-                    killPlayerAction = debugMap.FindAction("KillPlayer");
-                    teleportPlayerAction = debugMap.FindAction("TeleportPlayer");
-                    supplyMaxOxygenAction = debugMap.FindAction("SupplyMaxOxygen");
-                }
+                return;
+            }
+
+            InputActionMap? debugMap = playerInput.actions.FindActionMap("DEBUG");
+            if (debugMap != null)
+            {
+                debugMap.Enable();
+                killPlayerAction = debugMap.FindAction("KillPlayer");
+                teleportPlayerAction = debugMap.FindAction("TeleportPlayer");
+                supplyMaxOxygenAction = debugMap.FindAction("SupplyMaxOxygen");
             }
 
             isInitialized = true;

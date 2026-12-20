@@ -125,6 +125,14 @@ public class FirstPersonController : MonoBehaviour
     // clean follow position, Lerp'd toward cameraArm every frame
     private Vector3 cameraFollowBasePosition = Vector3.zero;
 
+    // a fixed shot the rendered camera eases to and holds (e.g. a RestBench view), on top of the normal follow -
+    // the follow keeps running underneath, so easing back lands exactly where first person would be
+    private Transform? cameraOverride;
+    private bool isCameraOverrideOn = false;
+    private float cameraOverrideBlendSeconds = 0f;
+    // 0 = first person, 1 = fully at the shot
+    private float cameraOverrideBlend = 0f;
+
     // Cached look values for external use (e.g., HUD)
     public float LastLookX { get; private set; }
     public float LastLookY { get; private set; }
@@ -219,7 +227,17 @@ public class FirstPersonController : MonoBehaviour
     private const float zoomFieldOfViewShort = 45f;
     private const float zoomFieldOfViewMedium = 30f;
     private const float zoomFieldOfViewFar = 20f;
-    private float zoomFieldOfView = zoomFieldOfViewFar;
+
+    // how far zoom reaches: Far normally, or a ZoomOverrideVolume's distance while the player is inside one
+    public enum ZoomDistance
+    {
+        Short,
+        Medium,
+        Far,
+    }
+
+    // the volumes the player is inside, in the order they were entered - the last one wins
+    private readonly List<ZoomOverrideVolume> zoomOverrideVolumes = new();
     private float currentFieldOfView = 60f;
     private float targetFieldOfView = 60f;
     private bool zoomHeld = false;
@@ -305,19 +323,44 @@ public class FirstPersonController : MonoBehaviour
         canZoom = enabled;
     }
 
-    public void SetZoomDistanceShort()
+    public void AddZoomOverride(ZoomOverrideVolume volume)
     {
-        zoomFieldOfView = zoomFieldOfViewShort;
+        if (!zoomOverrideVolumes.Contains(volume))
+        {
+            zoomOverrideVolumes.Add(volume);
+        }
     }
 
-    public void SetZoomDistanceMedium()
+    public void RemoveZoomOverride(ZoomOverrideVolume volume)
     {
-        zoomFieldOfView = zoomFieldOfViewMedium;
+        zoomOverrideVolumes.Remove(volume);
     }
 
-    public void SetZoomDistanceFar()
+    private float GetZoomFieldOfView()
     {
-        zoomFieldOfView = zoomFieldOfViewFar;
+        for (int i = zoomOverrideVolumes.Count - 1; i >= 0; --i)
+        {
+            ZoomOverrideVolume volume = zoomOverrideVolumes[i];
+            if (volume != null)
+            {
+                return GetZoomFieldOfView(volume.zoomDistance);
+            }
+        }
+
+        return zoomFieldOfViewFar;
+    }
+
+    private static float GetZoomFieldOfView(ZoomDistance distance)
+    {
+        switch (distance)
+        {
+            case ZoomDistance.Short:
+                return zoomFieldOfViewShort;
+            case ZoomDistance.Medium:
+                return zoomFieldOfViewMedium;
+            default:
+                return zoomFieldOfViewFar;
+        }
     }
 
     public void SetMoveEnabled(bool enabled)
@@ -342,6 +385,51 @@ public class FirstPersonController : MonoBehaviour
     {
         isLookConeActive = false;
         isTurningLook = false;
+    }
+
+    // eases the rendered camera to shot over blendSeconds and holds it there, following shot if it moves.
+    // Pass null to ease back to first person. Look/move input isn't touched - lock those separately
+    public void SetCameraOverride(Transform? shot, float blendSeconds)
+    {
+        if (shot != null)
+        {
+            cameraOverride = shot;
+        }
+
+        isCameraOverrideOn = shot != null;
+        cameraOverrideBlendSeconds = Mathf.Max(0f, blendSeconds);
+    }
+
+    // true from SetCameraOverride(shot) until the camera has fully eased back to first person
+    public bool IsCameraOverridden
+    {
+        get { return isCameraOverrideOn || cameraOverrideBlend > 0f; }
+    }
+
+    // reads the movement controls even while they're disabled, e.g. to get up from a RestBench
+    public bool IsAnyMovementInputHeld()
+    {
+        Vector2 move = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+        if (move.sqrMagnitude > 0.01f)
+        {
+            return true;
+        }
+
+        InputAction?[] buttons = { jumpAction, forwardThrustAction, backwardThrustAction, leftThrustAction, rightThrustAction, upThrustAction, downThrustAction };
+        foreach (InputAction? button in buttons)
+        {
+            if (button != null && button.IsPressed())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool WasInteractPressedThisFrame()
+    {
+        return interactAction != null && interactAction.WasPressedThisFrame();
     }
 
     private void RecenterLookCone()
@@ -981,6 +1069,30 @@ public class FirstPersonController : MonoBehaviour
         ApplyCameraZoom();
         ApplyCameraWander();
         ApplyCameraShake();
+        ApplyCameraOverride();
+    }
+
+    private void ApplyCameraOverride()
+    {
+        float target = isCameraOverrideOn ? 1f : 0f;
+        float step = cameraOverrideBlendSeconds > 0f ? Time.deltaTime / cameraOverrideBlendSeconds : 1f;
+        cameraOverrideBlend = Mathf.MoveTowards(cameraOverrideBlend, target, step);
+
+        if (cameraOverrideBlend <= 0f)
+        {
+            cameraOverride = null;
+            return;
+        }
+
+        if (cameraOverride == null || cameraFollowTransform == null)
+        {
+            return;
+        }
+
+        float t = Mathf.SmoothStep(0f, 1f, cameraOverrideBlend);
+        Vector3 position = Vector3.Lerp(cameraFollowTransform.position, cameraOverride.position, t);
+        Quaternion rotation = Quaternion.Slerp(cameraFollowTransform.rotation, cameraOverride.rotation, t);
+        cameraFollowTransform.SetPositionAndRotation(position, rotation);
     }
 
     // smoothly lerps fieldOfView toward the zoom target; zoomFraction (0..1) tracks the lerped
@@ -992,6 +1104,7 @@ public class FirstPersonController : MonoBehaviour
             return;
         }
 
+        float zoomFieldOfView = GetZoomFieldOfView();
         targetFieldOfView = zoomHeld ? zoomFieldOfView : baseFieldOfView;
         float lerpSpeed = zoomHeld ? zoomInSpeed : zoomOutSpeed;
         currentFieldOfView = Mathf.Lerp(currentFieldOfView, targetFieldOfView, Time.deltaTime * lerpSpeed);

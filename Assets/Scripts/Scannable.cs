@@ -6,7 +6,9 @@ using UnityEngine.Events;
 /// <summary>
 /// Marks a world object as scannable and shows a WorldHUDElement over it: a corner frame around the object
 /// on screen, with its name below. While zoom is held and the screen centre is close enough to the frame, a
-/// smaller inner box appears inside it and fills linearly over scanDuration. Otherwise progress drains at
+/// smaller inner box appears inside it and fills linearly over scanDuration - as long as the player's camera is
+/// within scanRange of the object; farther away the marker is a dot with the distance under it. Otherwise
+/// progress drains at
 /// drainSpeed. When the scan reaches full, onScanned fires once and the marker is removed - unless repeatable is
 /// set, in which case the events fire, the marker stays and the bar starts over from empty.
 /// SetScanBlocked keeps the bar empty, e.g. while something is already acting on the last scan.
@@ -34,6 +36,11 @@ public class Scannable : MonoBehaviour
     // how far from the frame (in HUD units, 0 = inside it) the screen centre can be to scan
     public float crosshairProximity = 0.6f;
 
+    // farthest the player's camera can be from the object's bounds (not its pivot) to scan it. Beyond this the
+    // marker turns into a dot with the distance in metres under it, holding zoom over it does nothing and the
+    // bar drains
+    public float scanRange = 75.0f;
+
     // when true, finishing a scan fires the events but keeps the marker and empties the bar, so the object can be
     // scanned again - for objects whose scan only counts once something else follows through on it
     public bool repeatable = false;
@@ -54,6 +61,8 @@ public class Scannable : MonoBehaviour
     private FirstPersonController? playerController;
     private bool isScanned = false;
     private bool isScanBlocked = false;
+    private int shownDistanceMeters = -1;
+    private string distanceText = "";
 
     public float ScanProgress { get { return scanProgress; } }
 
@@ -103,7 +112,16 @@ public class Scannable : MonoBehaviour
             TryCreateHudElement();
         }
 
-        UpdateScanProgress();
+        if (playerController == null)
+        {
+            playerController = StarliftStatics.FindFirstPersonController();
+        }
+
+        // unknown until the player camera exists and the marker has measured the object once
+        bool hasDistance = TryGetDistanceToPlayer(out float distance);
+        bool isInRange = hasDistance && distance <= scanRange;
+
+        UpdateScanProgress(isInRange);
 
         // checked here rather than in UpdateScanProgress so SetScanProgress (or the inspector) can complete it too
         if (scanProgress >= 1.0f)
@@ -117,25 +135,23 @@ public class Scannable : MonoBehaviour
             return;
         }
 
+        bool isDistanceMarker = hasDistance && !isInRange;
+
         hudElement.offScreenMode = offScreenMode;
         hudElement.worldOffset = hudOffset;
         hudElement.crosshairProximity = crosshairProximity;
-        hudElement.SetText(displayName);
+        hudElement.SetDistanceMarker(isDistanceMarker);
+        hudElement.SetText(isDistanceMarker ? GetDistanceText(distance) : displayName);
         hudElement.SetProgress(scanProgress);
     }
 
-    private void UpdateScanProgress()
+    private void UpdateScanProgress(bool isInRange)
     {
-        if (playerController == null)
-        {
-            playerController = StarliftStatics.FindFirstPersonController();
-        }
-
         bool isScanning = false;
 
         if (playerController != null && hudElement != null)
         {
-            isScanning = !isScanBlocked && hudElement.IsCrosshairNear && (!requireZoom || playerController.IsZoomHeld);
+            isScanning = isInRange && !isScanBlocked && hudElement.IsCrosshairNear && (!requireZoom || playerController.IsZoomHeld);
             hudElement.SetHighlighted(isScanning);
         }
 
@@ -148,6 +164,35 @@ public class Scannable : MonoBehaviour
         {
             scanProgress = Mathf.MoveTowards(scanProgress, 0.0f, drainSpeed * Time.deltaTime);
         }
+    }
+
+    // from the player's camera to the nearest point of this object's bounds, as the marker last measured them.
+    // The camera is created at runtime and isn't parented under the player, so it's read off the controller
+    private bool TryGetDistanceToPlayer(out float distance)
+    {
+        distance = 0.0f;
+
+        Camera? playerCamera = playerController != null ? playerController.playerCamera : null;
+        if (playerCamera == null || hudElement == null || !hudElement.TryGetTargetBounds(out Bounds bounds))
+        {
+            return false;
+        }
+
+        distance = Mathf.Sqrt(bounds.SqrDistance(playerCamera.transform.position));
+        return true;
+    }
+
+    // rebuilt only when the whole-metre value changes, so there's no new string every frame
+    private string GetDistanceText(float distance)
+    {
+        int meters = Mathf.RoundToInt(distance);
+        if (meters != shownDistanceMeters)
+        {
+            shownDistanceMeters = meters;
+            distanceText = $"{meters}m";
+        }
+
+        return distanceText;
     }
 
     private void CompleteScan()

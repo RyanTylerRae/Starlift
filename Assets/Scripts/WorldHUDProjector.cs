@@ -68,6 +68,14 @@ public class WorldHUDProjector : MonoBehaviour
     [Range(0f, 1f)]
     public float fillOpacity = 0.35f;
 
+    [Header("Distance Marker")]
+    // diameter of the dot shown in place of the frame (e.g. a scannable out of range), in element units - it
+    // scales with the label
+    public float dotSize = 0.3f;
+
+    // space between the bottom of the dot and the top of the distance label, in element units
+    public float dotLabelGap = 0.1f;
+
     private Camera? hudCamera;
     private FisheyeCamera? fisheyeCamera;
     private Camera? playerCamera;
@@ -180,9 +188,10 @@ public class WorldHUDProjector : MonoBehaviour
 
     // works out where on the HUD an element tracking an object with the given world bounds should sit:
     // centred under the object's scan frame, with the element's top (elementTopExtent above its origin, in
-    // element units) clear of it. Returns false when the element should be hidden (object off-screen in Hide
-    // mode, or no player camera yet)
-    public bool TryGetHudPlacement(Bounds worldBounds, float elementTopExtent, WorldHUDElement.OffScreenMode mode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale)
+    // element units) clear of it. With asPoint the element's origin sits right on the bounds' centre instead,
+    // with no frame to clear. Returns false when the element should be hidden (object off-screen in Hide mode,
+    // or no player camera yet)
+    public bool TryGetHudPlacement(Bounds worldBounds, float elementTopExtent, WorldHUDElement.OffScreenMode mode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale, bool asPoint = false)
     {
         hudPosition = Vector3.zero;
         hudRotation = Quaternion.identity;
@@ -202,9 +211,11 @@ public class WorldHUDProjector : MonoBehaviour
 
         float hudPlaneHeight = 2.0f * planeDistance * Mathf.Tan(hudCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
-        // with any corner behind the camera, fall back to the bounds' centre as a single point (and no frame)
+        // as a point, or with any corner behind the camera, use the bounds' centre as a single point (and no frame)
         float frameGrowth = 0.0f;
-        if (TryGetScreenRect(worldBounds, out Vector2 screenMin, out Vector2 screenMax))
+        Vector2 screenMin = Vector2.zero;
+        Vector2 screenMax = Vector2.zero;
+        if (!asPoint && TryGetScreenRect(worldBounds, out screenMin, out screenMax))
         {
             // the frame sits framePadding outside the object, more if it was grown to minFrameSize
             // (approximate - ignores the fisheye correction)
@@ -226,7 +237,7 @@ public class WorldHUDProjector : MonoBehaviour
 
         // drop the element's origin below the bottom of the frame by its own top extent (scaled) plus the gap,
         // converted from HUD units on the element plane to viewport units
-        float dropBelowObject = (frameGrowth + gapBelowObject + elementTopExtent * scale) / hudPlaneHeight;
+        float dropBelowObject = asPoint ? 0.0f : (frameGrowth + gapBelowObject + elementTopExtent * scale) / hudPlaneHeight;
 
         // offset from the centre of the screen, in viewport units (-0.5..0.5 when on screen)
         Vector2 screenOffset = new Vector2((screenMin.x + screenMax.x) * 0.5f - 0.5f, screenMin.y - dropBelowObject - 0.5f);

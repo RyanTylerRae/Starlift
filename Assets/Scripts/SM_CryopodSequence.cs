@@ -167,12 +167,13 @@ public class SM_CryopodSequence : StateMachineComponent
         // the main HUD stays hidden until Complete, but the scan marker needs to be visible to scan with
         stateMachine.GetState("Scan").OnEnterState += () =>
         {
-            zoomPrompt?.Hide();
             SetScanHudHidden(false);
         };
 
+        // the prompt also explains keeping the drone in the crosshair, so it stays up until the scan is done
         stateMachine.GetState("DroneSequence").OnEnterState += () =>
         {
+            zoomPrompt?.Hide();
             droneSequence?.Play();
         };
 

@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GameState : MonoBehaviour
@@ -23,6 +24,9 @@ public class GameState : MonoBehaviour
 
     public SaveGameData saveData = new();
 
+    // pickups this run while PlayerSettings.ResetCollectiblesEachRun is on - never written to the save
+    private readonly HashSet<string> collectiblesFoundThisRun = new();
+
     public void Save()
     {
         SaveGame.Save(saveData);
@@ -30,11 +34,22 @@ public class GameState : MonoBehaviour
 
     public bool IsCollectibleFound(string collectibleId)
     {
+        if (PlayerSettings.ResetCollectiblesEachRun)
+        {
+            return collectiblesFoundThisRun.Contains(collectibleId);
+        }
+
         return saveData.foundCollectibles.Contains(collectibleId);
     }
 
     public void MarkCollectibleFound(string collectibleId)
     {
+        if (PlayerSettings.ResetCollectiblesEachRun)
+        {
+            collectiblesFoundThisRun.Add(collectibleId);
+            return;
+        }
+
         if (saveData.foundCollectibles.Contains(collectibleId))
         {
             return;

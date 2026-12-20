@@ -1142,6 +1142,7 @@ GameObject:
   - component: {fileID: -5602674365231032446}
   - component: {fileID: 832144788769653618}
   - component: {fileID: 7819255528870948138}
+  - component: {fileID: 3461391741538252111}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1519,6 +1520,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   saveRadialImage: {fileID: 6822458211629271307}
   shiftDuration: 1.5
+--- !u!114 &3461391741538252111
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7509877599165506846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd097116f06af6948bcd02ddf9640b9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDrone
+  dronePrefab: {fileID: 3217840932538570471, guid: 2d9851c10ea6e9b409553838766bb779, type: 3}
 --- !u!1 &7975437153478820135
 GameObject:
   m_ObjectHideFlags: 0

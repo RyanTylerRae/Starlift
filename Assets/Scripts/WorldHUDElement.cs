@@ -10,6 +10,8 @@ using UnityEngine;
 /// from the projector so every element looks the same. The label is distance-scaled and placed through the
 /// projector each frame; the frame lives under the projector's element root rather than this object, so it's
 /// positioned directly in HUD-camera space and hugs the object regardless of that scale.
+/// SetDistanceMarker swaps the frame for a dot on the object's centre with the label under it, e.g. for a
+/// scannable that's out of range showing its distance.
 /// </summary>
 public class WorldHUDElement : MonoBehaviour
 {
@@ -39,6 +41,12 @@ public class WorldHUDElement : MonoBehaviour
     private Transform? fillQuad;
     private Material? fillMaterial;
     private bool isCrosshairNear = false;
+    private Bounds targetBounds = new Bounds();
+    private bool hasTargetBounds = false;
+
+    // like the frame, lives under the projector's element root so its width is in HUD units
+    private LineRenderer? dot;
+    private bool isDistanceMarker = false;
 
     // what the target's bounds are measured from: its meshes, or its colliders if it has no meshes
     private Renderer[] targetRenderers = System.Array.Empty<Renderer>();
@@ -46,6 +54,14 @@ public class WorldHUDElement : MonoBehaviour
 
     // worked out in LateUpdate, so readers in Update see the previous frame's value
     public bool IsCrosshairNear { get { return isCrosshairNear; } }
+
+    // the target's world-space bounds as last measured in LateUpdate, without worldOffset. False until the first
+    // LateUpdate has run
+    public bool TryGetTargetBounds(out Bounds bounds)
+    {
+        bounds = targetBounds;
+        return hasTargetBounds;
+    }
 
     public void Build(WorldHUDProjector owner, Transform trackedTarget)
     {
@@ -97,6 +113,12 @@ public class WorldHUDElement : MonoBehaviour
 
         innerBox.SetActive(false);
 
+        // a line shorter than it is wide, with round caps, draws as a round dot
+        dot = CreateFrameLine($"DistanceDot_{trackedTarget.name}", frameParent, layer, owner.dotSize, owner);
+        dot.numCapVertices = 8;
+        dot.positionCount = 2;
+        dot.gameObject.SetActive(false);
+
         SetProgress(0.0f);
     }
 
@@ -136,6 +158,25 @@ public class WorldHUDElement : MonoBehaviour
         }
     }
 
+    // true shows a dot on the object's centre with the label under it in place of the frame - the frame, inner
+    // box and IsCrosshairNear are all off while it's shown
+    public void SetDistanceMarker(bool shown)
+    {
+        if (isDistanceMarker == shown)
+        {
+            return;
+        }
+
+        isDistanceMarker = shown;
+
+        // the element's origin is the dot's centre in this mode, so the label moves down clear of it
+        if (label != null && projector != null)
+        {
+            float labelTop = shown ? -(projector.dotSize * 0.5f + projector.dotLabelGap) : 0.0f;
+            label.rectTransform.localPosition = new Vector3(0.0f, labelTop, -0.002f);
+        }
+    }
+
     // LateUpdate so the player camera has finished moving for the frame
     public void LateUpdate()
     {
@@ -150,11 +191,14 @@ public class WorldHUDElement : MonoBehaviour
             return;
         }
 
-        Bounds targetBounds = GetTargetBounds(target);
-        targetBounds.center += worldOffset;
+        targetBounds = GetTargetBounds(target);
+        hasTargetBounds = true;
+
+        Bounds hudBounds = targetBounds;
+        hudBounds.center += worldOffset;
 
         // the label's origin is its top edge, so it has no extent above the origin
-        bool isVisible = projector.TryGetHudPlacement(targetBounds, 0.0f, offScreenMode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale);
+        bool isVisible = projector.TryGetHudPlacement(hudBounds, 0.0f, offScreenMode, out Vector3 hudPosition, out Quaternion hudRotation, out float scale, isDistanceMarker);
         if (isVisible)
         {
             transform.SetPositionAndRotation(hudPosition, hudRotation);
@@ -166,9 +210,11 @@ public class WorldHUDElement : MonoBehaviour
             visuals.SetActive(isVisible);
         }
 
+        UpdateDot(projector, isVisible && isDistanceMarker, scale);
+
         bool isFrameVisible = false;
         isCrosshairNear = false;
-        if (isVisible && projector.TryGetHudFrameRect(targetBounds, out Vector2 hudMin, out Vector2 hudMax))
+        if (isVisible && !isDistanceMarker && projector.TryGetHudFrameRect(hudBounds, out Vector2 hudMin, out Vector2 hudMax))
         {
             isFrameVisible = true;
             UpdateFrame(projector, hudMin, hudMax);
@@ -181,6 +227,33 @@ public class WorldHUDElement : MonoBehaviour
         {
             frame.SetActive(isFrameVisible);
         }
+    }
+
+    // the dot sits on the element's origin, sized with the element's distance scale
+    private void UpdateDot(WorldHUDProjector owner, bool shown, float scale)
+    {
+        if (dot == null)
+        {
+            return;
+        }
+
+        if (dot.gameObject.activeSelf != shown)
+        {
+            dot.gameObject.SetActive(shown);
+        }
+
+        if (!shown)
+        {
+            return;
+        }
+
+        Transform dotParent = dot.transform.parent;
+        Vector3 center = dotParent.InverseTransformPoint(transform.position);
+        Vector3 halfLength = new Vector3(0.001f, 0.0f, 0.0f);
+
+        dot.widthMultiplier = owner.dotSize * scale;
+        dot.SetPosition(0, center - halfLength);
+        dot.SetPosition(1, center + halfLength);
     }
 
     private void UpdateFrame(WorldHUDProjector owner, Vector2 hudMin, Vector2 hudMax)
@@ -286,10 +359,15 @@ public class WorldHUDElement : MonoBehaviour
             Destroy(fillMaterial);
         }
 
-        // the frame isn't a child of this object, so it has to go separately
+        // the frame and dot aren't children of this object, so they have to go separately
         if (frame != null)
         {
             Destroy(frame);
+        }
+
+        if (dot != null)
+        {
+            Destroy(dot.gameObject);
         }
     }
 }

@@ -26,7 +26,13 @@ public class PlayerDrone : MonoBehaviour
     // Start rather than Awake: PlayerSpawner only moves the player into ChX_Base after Instantiate returns
     private void Start()
     {
-        DroneSpawn? spawn = FindAnyObjectByType<DroneSpawn>();
+        DroneSpawn? spawn = FindSpawn();
+        if (spawn != null && spawn.startActivated)
+        {
+            drone = CreateActivatedDrone();
+            return;
+        }
+
         if (spawn != null)
         {
             drone = CreateDrone(spawn.transform.position, spawn.transform.rotation);
@@ -38,6 +44,24 @@ public class PlayerDrone : MonoBehaviour
         {
             drone.gameObject.SetActive(false);
         }
+    }
+
+    // LevelStreamer makes the level being started the active scene before spawning the player, so its spawn wins
+    // over one in a level that happens to be loaded alongside it
+    private DroneSpawn? FindSpawn()
+    {
+        DroneSpawn? fallback = null;
+        foreach (DroneSpawn spawn in FindObjectsByType<DroneSpawn>())
+        {
+            if (spawn.gameObject.scene == SceneManager.GetActiveScene())
+            {
+                return spawn;
+            }
+
+            fallback = spawn;
+        }
+
+        return fallback;
     }
 
     private void OnDestroy()
@@ -58,20 +82,26 @@ public class PlayerDrone : MonoBehaviour
         }
 
         Destroy(drone.gameObject);
-        drone = CreateDrone(transform.position + transform.up * respawnHeight, transform.rotation);
-        if (drone == null)
+        drone = CreateActivatedDrone();
+    }
+
+    private DroneController? CreateActivatedDrone()
+    {
+        DroneController? activated = CreateDrone(transform.position + transform.up * respawnHeight, transform.rotation);
+        if (activated == null)
         {
-            return;
+            return null;
         }
 
         // the scan that activates the drone has already happened
-        if (drone.TryGetComponent(out Scannable scannable))
+        if (activated.TryGetComponent(out Scannable scannable))
         {
             scannable.enabled = false;
         }
 
-        drone.SpawnNearPlayer();
-        drone.enabled = true;
+        activated.SpawnNearPlayer();
+        activated.enabled = true;
+        return activated;
     }
 
     private DroneController? CreateDrone(Vector3 position, Quaternion rotation)
