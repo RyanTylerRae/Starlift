@@ -93,12 +93,6 @@ public class PlayerDrone : MonoBehaviour
             return null;
         }
 
-        // the scan that activates the drone has already happened
-        if (activated.TryGetComponent(out Scannable scannable))
-        {
-            scannable.enabled = false;
-        }
-
         activated.SpawnNearPlayer();
         activated.enabled = true;
         return activated;

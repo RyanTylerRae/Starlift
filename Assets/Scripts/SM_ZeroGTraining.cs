@@ -6,7 +6,7 @@ using UnityEngine.Events;
 /// <summary>
 /// Ch0 zero-g corridor and dome. Started by a TriggerVolume on the walkway that leads off into the corridor.
 /// Walk off the walkway into zero-g → hold still in the decontamination scan field so the bulkhead opens →
-/// enter the dome with suit oxygen forced low → scan the relays so the drone powers them (lamps on the exit door
+/// enter the dome with suit oxygen forced low → interact with the relays so the drone powers them (lamps on the exit door
 /// count up) → the exit door opens.
 /// Tutorial text isn't handled here: each prompt is static world text with a ProximityText, fading in as the player nears it.
 /// </summary>
@@ -33,11 +33,11 @@ public class SM_ZeroGTraining : StateMachineComponent
     public GameObject? bulkheadDoor;
 
     [Header("Dome")]
-    // entering this zone (inside the dome) drops the suit's oxygen and makes the relays scannable
+    // entering this zone (inside the dome) drops the suit's oxygen and makes the relays usable
     public Collider? domeEntryZone;
     [Range(0f, 1f)]
     public float lowOxygenFraction = 0.2f;
-    // their Scannables are disabled until the player is in the dome, so the scan markers don't show through walls
+    // disabled until the player is in the dome
     public DroneActivatable[] relays = System.Array.Empty<DroneActivatable>();
     public IndicatorLamps? exitDoorLamps;
     // deactivated once every relay is powered
@@ -54,7 +54,7 @@ public class SM_ZeroGTraining : StateMachineComponent
 
     protected override void Start()
     {
-        SetRelayScannablesEnabled(false);
+        SetRelaysEnabled(false);
         SetScanFieldProgress(0f);
         base.Start();
     }
@@ -129,7 +129,7 @@ public class SM_ZeroGTraining : StateMachineComponent
                 playerModifiers.Set(ModifierType.Oxygen, Mathf.Min(playerModifiers.Get(ModifierType.Oxygen), lowOxygen));
             }
 
-            SetRelayScannablesEnabled(true);
+            SetRelaysEnabled(true);
             exitDoorLamps?.SetLitCount(CountActivatedRelays());
         };
 
@@ -215,13 +215,13 @@ public class SM_ZeroGTraining : StateMachineComponent
         return count;
     }
 
-    private void SetRelayScannablesEnabled(bool enabled)
+    private void SetRelaysEnabled(bool enabled)
     {
         foreach (DroneActivatable relay in relays)
         {
-            if (relay != null && relay.TryGetComponent<Scannable>(out var scannable))
+            if (relay != null)
             {
-                scannable.enabled = enabled;
+                relay.enabled = enabled;
             }
         }
     }

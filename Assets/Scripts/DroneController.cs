@@ -11,8 +11,8 @@ using UnityEditor;
 /// Companion drone that follows the player on its own. Decides where the drone should be and what it should
 /// look at each frame; DroneMotor does the flying. Created by PlayerDrone. Starts disabled and is enabled when
 /// the drone is activated - while disabled its Rigidbody is kinematic so sequences can animate it freely.
-/// Whenever any Scannable is scanned, the drone flies over to it, looks at it for a while, then returns. If it's
-/// farther than scanLeashRadius from the player and they can't see it, it first teleports to just inside that
+/// SetInspectTarget (e.g. from a DroneActivatable) sends it over to an object to look at for a while. If it's
+/// farther than inspectLeashRadius from the player and they can't see it, it first teleports to just inside that
 /// radius, out of view, and flies in from there.
 /// </summary>
 [RequireComponent(typeof(DroneMotor))]
@@ -36,10 +36,10 @@ public class DroneController : StateMachineComponent
     private const float offScreenMargin = 0.1f;
     // the drone counts as at its standoff point within this distance, on top of the hover wander
     private const float approachArriveMargin = 0.5f;
-    // how far out a leash teleport aims, as a fraction of scanLeashRadius - walls can pull it in closer
+    // how far out a leash teleport aims, as a fraction of inspectLeashRadius - walls can pull it in closer
     private const float leashSpotMinFraction = 0.85f;
     private const float leashSpotMaxFraction = 0.95f;
-    // with no leash teleport spot found after this long, the drone flies to the scan target from where it is
+    // with no leash teleport spot found after this long, the drone flies to the inspect target from where it is
     private const float leashTeleportTimeout = 2f;
 
     [Header("Rubber Band")]
@@ -89,16 +89,16 @@ public class DroneController : StateMachineComponent
     // spots tried per frame when looking for somewhere to teleport to
     public int teleportCandidateCount = 16;
 
-    [Header("Scan Targets")]
-    // how far from the edge of a scanned object the drone hovers while looking at it
+    [Header("Inspect Targets")]
+    // how far from the edge of an inspect target the drone hovers while looking at it
     public float approachDistance = 2f;
-    // seconds spent looking at a scanned object before returning to the player
+    // seconds spent looking at an inspect target before returning to the player
     public float inspectDuration = 3f;
-    // gives up on reaching a scanned object after this long
+    // gives up on reaching an inspect target after this long
     public float approachTimeout = 12f;
-    // farther than this from the player's eye when something is scanned, and out of their sight, the drone first
-    // teleports to just inside this distance, out of view, then flies to the scanned object
-    public float scanLeashRadius = 40f;
+    // farther than this from the player's eye when a target is set, and out of their sight, the drone first
+    // teleports to just inside this distance, out of view, then flies to the target
+    public float inspectLeashRadius = 40f;
 
     private DroneMotor? motor;
     private DroneVoice? voice;
@@ -135,12 +135,12 @@ public class DroneController : StateMachineComponent
     private bool hasTeleported = false;
     private float leashTeleportTimer = 0f;
 
-    private Transform? scanTarget;
-    // the scan target's bounds centre in its own space, so the look point follows it if it moves
-    private Vector3 scanTargetLocalCenter = Vector3.zero;
-    private Vector3 scanStandoff = Vector3.zero;
-    // the state a new scan target sends the drone to, or empty when there's nothing pending
-    private string pendingScanRoute = "";
+    private Transform? inspectTarget;
+    // the inspect target's bounds centre in its own space, so the look point follows it if it moves
+    private Vector3 inspectTargetLocalCenter = Vector3.zero;
+    private Vector3 inspectStandoff = Vector3.zero;
+    // the state a new inspect target sends the drone to, or empty when there's nothing pending
+    private string pendingInspectRoute = "";
     private float approachTimer = 0f;
     private float inspectTimer = 0f;
 
@@ -148,36 +148,36 @@ public class DroneController : StateMachineComponent
 
     public bool CanSeePlayer { get { return canSeePlayer; } }
 
-    public Transform? ScanTarget { get { return scanTarget; } }
+    public Transform? InspectTarget { get { return inspectTarget; } }
 
-    // false while a new scan target is pending: the drone may still be inspecting the previous one
-    public bool IsAtScanTarget { get { return pendingScanRoute == "" && stateMachine.GetCurrentState() == InspectState; } }
+    // false while a new inspect target is pending: the drone may still be inspecting the previous one
+    public bool IsAtInspectTarget { get { return pendingInspectRoute == "" && stateMachine.GetCurrentState() == InspectState; } }
 
-    // true from SetScanTarget until the drone finishes inspecting, gives up, or the target is cleared
-    public bool IsBusyWithScanTarget
+    // true from SetInspectTarget until the drone finishes inspecting, gives up, or the target is cleared
+    public bool IsBusyWithInspectTarget
     {
         get
         {
             string state = stateMachine.GetCurrentState();
-            return pendingScanRoute != "" || state == ApproachTeleportState || state == ApproachState || state == InspectState;
+            return pendingInspectRoute != "" || state == ApproachTeleportState || state == ApproachState || state == InspectState;
         }
     }
 
     // sends the drone to look at target. Decides here, before the drone moves, whether it has to teleport first
-    public void SetScanTarget(Transform target)
+    public void SetInspectTarget(Transform target)
     {
-        scanTarget = target;
-        scanTargetLocalCenter = target.InverseTransformPoint(GetBounds(target).center);
-        scanStandoff = GetStandoffPoint(target);
+        inspectTarget = target;
+        inspectTargetLocalCenter = target.InverseTransformPoint(GetBounds(target).center);
+        inspectStandoff = GetStandoffPoint(target);
 
-        bool isOutsideLeash = Vector3.Distance(transform.position, playerEye) > scanLeashRadius;
-        pendingScanRoute = isOutsideLeash && !IsSeenByPlayer() ? ApproachTeleportState : ApproachState;
+        bool isOutsideLeash = Vector3.Distance(transform.position, playerEye) > inspectLeashRadius;
+        pendingInspectRoute = isOutsideLeash && !IsSeenByPlayer() ? ApproachTeleportState : ApproachState;
     }
 
-    public void ClearScanTarget()
+    public void ClearInspectTarget()
     {
-        scanTarget = null;
-        pendingScanRoute = "";
+        inspectTarget = null;
+        pendingInspectRoute = "";
     }
 
     // call before the drone's first frame: it starts somewhere off-screen near the player instead of where it
@@ -193,8 +193,6 @@ public class DroneController : StateMachineComponent
         {
             body.isKinematic = false;
         }
-
-        Scannable.AnyScanned += OnAnyScanned;
     }
 
     private void OnDisable()
@@ -203,19 +201,6 @@ public class DroneController : StateMachineComponent
         {
             body.isKinematic = true;
         }
-
-        Scannable.AnyScanned -= OnAnyScanned;
-    }
-
-    private void OnAnyScanned(Scannable scannable)
-    {
-        // scanning the drone itself is what activates it, not something for it to go and look at
-        if (scannable.transform.IsChildOf(transform))
-        {
-            return;
-        }
-
-        SetScanTarget(scannable.transform);
     }
 
     protected override void Start()
@@ -309,12 +294,12 @@ public class DroneController : StateMachineComponent
         stateMachine.RegisterState(ApproachState);
         stateMachine.RegisterState(InspectState);
 
-        // a new scan target wins over everything else, from every state - added first so it's checked first
+        // a new inspect target wins over everything else, from every state - added first so it's checked first
         string[] allStates = { IdleState, FollowState, RegroupState, TeleportState, ApproachTeleportState, ApproachState, InspectState };
         foreach (string state in allStates)
         {
-            stateMachine.AddEdge(state, ApproachTeleportState, () => pendingScanRoute == ApproachTeleportState);
-            stateMachine.AddEdge(state, ApproachState, () => pendingScanRoute == ApproachState);
+            stateMachine.AddEdge(state, ApproachTeleportState, () => pendingInspectRoute == ApproachTeleportState);
+            stateMachine.AddEdge(state, ApproachState, () => pendingInspectRoute == ApproachState);
         }
 
         stateMachine.AddEdge(IdleState, RegroupState, () => !canSeePlayer);
@@ -338,21 +323,21 @@ public class DroneController : StateMachineComponent
 
         stateMachine.AddEdge(TeleportState, IdleState, () => hasTeleported || canSeePlayer);
 
-        stateMachine.AddEdge(ApproachTeleportState, IdleState, () => scanTarget == null);
+        stateMachine.AddEdge(ApproachTeleportState, IdleState, () => inspectTarget == null);
         // the player can see the drone, so it can't vanish - fly there instead. Likewise if no spot turns up
         stateMachine.AddEdge(ApproachTeleportState, ApproachState, () =>
         {
             return hasTeleported || IsSeenByPlayer() || leashTeleportTimer > leashTeleportTimeout;
         });
 
-        stateMachine.AddEdge(ApproachState, IdleState, () => scanTarget == null || approachTimer > approachTimeout);
+        stateMachine.AddEdge(ApproachState, IdleState, () => inspectTarget == null || approachTimer > approachTimeout);
         stateMachine.AddEdge(ApproachState, InspectState, () =>
         {
-            return Vector3.Distance(transform.position, scanStandoff) <= hoverWanderDistance + approachArriveMargin;
+            return Vector3.Distance(transform.position, inspectStandoff) <= hoverWanderDistance + approachArriveMargin;
         });
 
         // Follow takes the drone back to the player, and hands straight on to Idle if it's already close
-        stateMachine.AddEdge(InspectState, FollowState, () => scanTarget == null || inspectTimer >= inspectDuration);
+        stateMachine.AddEdge(InspectState, FollowState, () => inspectTarget == null || inspectTimer >= inspectDuration);
 
         stateMachine.GetState(IdleState).OnEnterState += () =>
         {
@@ -382,14 +367,14 @@ public class DroneController : StateMachineComponent
 
         stateMachine.GetState(ApproachTeleportState).OnEnterState += () =>
         {
-            pendingScanRoute = "";
+            pendingInspectRoute = "";
             hasTeleported = false;
             leashTeleportTimer = 0f;
         };
 
         stateMachine.GetState(ApproachState).OnEnterState += () =>
         {
-            pendingScanRoute = "";
+            pendingInspectRoute = "";
             approachTimer = 0f;
         };
 
@@ -480,8 +465,8 @@ public class DroneController : StateMachineComponent
     private void UpdateApproach()
     {
         approachTimer += Time.deltaTime;
-        SetDestination(scanStandoff);
-        LookWhileTravelling(GetScanTargetLookPoint());
+        SetDestination(inspectStandoff);
+        LookWhileTravelling(GetInspectTargetLookPoint());
     }
 
     private void UpdateInspect()
@@ -492,8 +477,8 @@ public class DroneController : StateMachineComponent
         }
 
         inspectTimer += Time.deltaTime;
-        SetDestination(scanStandoff);
-        motor.SetLookTarget(GetScanTargetLookPoint(), playerUp);
+        SetDestination(inspectStandoff);
+        motor.SetLookTarget(GetInspectTargetLookPoint(), playerUp);
     }
 
     private void TeleportNearPlayer()
@@ -607,14 +592,14 @@ public class DroneController : StateMachineComponent
         return SweepUntilBlocked(surface, outward, approachDistance, clearance);
     }
 
-    private Vector3 GetScanTargetLookPoint()
+    private Vector3 GetInspectTargetLookPoint()
     {
-        if (scanTarget == null)
+        if (inspectTarget == null)
         {
-            return scanStandoff;
+            return inspectStandoff;
         }
 
-        return scanTarget.TransformPoint(scanTargetLocalCenter);
+        return inspectTarget.TransformPoint(inspectTargetLocalCenter);
     }
 
     private Bounds GetBounds(Transform target)
@@ -856,9 +841,9 @@ public class DroneController : StateMachineComponent
         return false;
     }
 
-    // a spot just inside scanLeashRadius of the player (or as far as walls allow), off-screen, clear of geometry,
-    // and not so close to the scan target that the drone would arrive without being seen to fly there. Prefers a
-    // spot with a clear path to the scan target, then one with a clear path to the player
+    // a spot just inside inspectLeashRadius of the player (or as far as walls allow), off-screen, clear of geometry,
+    // and not so close to the inspect target that the drone would arrive without being seen to fly there. Prefers a
+    // spot with a clear path to the inspect target, then one with a clear path to the player
     private bool TryFindLeashSpot(out Vector3 spot)
     {
         spot = Vector3.zero;
@@ -869,7 +854,7 @@ public class DroneController : StateMachineComponent
 
         for (int i = 0; i < teleportCandidateCount; i++)
         {
-            float distance = scanLeashRadius * Random.Range(leashSpotMinFraction, leashSpotMaxFraction);
+            float distance = inspectLeashRadius * Random.Range(leashSpotMinFraction, leashSpotMaxFraction);
             Vector3 candidate = SweepUntilBlocked(playerEye, Random.onUnitSphere, distance, clearance);
 
             if (Vector3.Distance(candidate, playerEye) < comfortRadius * minTeleportDistanceFraction)
@@ -877,7 +862,7 @@ public class DroneController : StateMachineComponent
                 continue;
             }
 
-            if (Vector3.Distance(candidate, scanStandoff) < comfortRadius)
+            if (Vector3.Distance(candidate, inspectStandoff) < comfortRadius)
             {
                 continue;
             }
@@ -887,7 +872,7 @@ public class DroneController : StateMachineComponent
                 continue;
             }
 
-            if (HasClearPath(candidate, scanStandoff))
+            if (HasClearPath(candidate, inspectStandoff))
             {
                 spot = candidate;
                 return true;
@@ -1074,8 +1059,8 @@ public class DroneController : StateMachineComponent
         if (state == ApproachState || state == InspectState || state == ApproachTeleportState)
         {
             Gizmos.color = new Color(1f, 0.5f, 0f);
-            Gizmos.DrawWireSphere(scanStandoff, 0.3f);
-            Gizmos.DrawLine(scanStandoff, GetScanTargetLookPoint());
+            Gizmos.DrawWireSphere(inspectStandoff, 0.3f);
+            Gizmos.DrawLine(inspectStandoff, GetInspectTargetLookPoint());
         }
 
         if (motor != null && motor.HasDestination)

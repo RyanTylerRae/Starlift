@@ -10,8 +10,8 @@ using UnityEngine;
 /// from the projector so every element looks the same. The label is distance-scaled and placed through the
 /// projector each frame; the frame lives under the projector's element root rather than this object, so it's
 /// positioned directly in HUD-camera space and hugs the object regardless of that scale.
-/// SetDistanceMarker swaps the frame for a dot on the object's centre with the label under it, e.g. for a
-/// scannable that's out of range showing its distance.
+/// SetDistanceMarker swaps the frame for a dot on the object's centre with the label under it, e.g. for an
+/// object that's out of range showing its distance.
 /// </summary>
 public class WorldHUDElement : MonoBehaviour
 {

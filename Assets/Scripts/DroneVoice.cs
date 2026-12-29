@@ -17,7 +17,7 @@ public class DroneVoice : MonoBehaviour
     public float radioDistance = 12f;
 
     [Header("Scan Line")]
-    // spoken when the drone reaches something the player scanned and starts inspecting it
+    // spoken when the drone reaches something it was sent to and starts inspecting it
     public AK.Wwise.Event? scanSpatialEvent;
     public AK.Wwise.Event? scanRadioEvent;
 

@@ -14,11 +14,10 @@ public class SM_CryopodSequence : StateMachineComponent
     public float lookConeYawHalfAngle = 45f;
     public float lookConePitchHalfAngle = 30f;
 
-    // after the zoom prompt the player scans the drone, which plays droneSequence before everything unlocks
+    // zooming in wakes the drone and plays droneSequence, before everything unlocks
     public DirectedSequence? droneSequence;
 
-    // fires once droneSequence has finished - wire the drone's activation here (e.g. DroneController.enabled),
-    // so it doesn't start flying while the sequence is still animating it
+    // fires once droneSequence has finished
     public UnityEvent onDroneSequenceFinished = new();
 
     private FirstPersonController? playerController = null;
@@ -28,8 +27,6 @@ public class SM_CryopodSequence : StateMachineComponent
     // hidden separately from the main HUD - it stays hidden for the whole sequence, including after Complete
     private OxygenBarWidget? oxygenBarWidget = null;
     private Task? fadeTask = null;
-    // the drone belongs to the player, so it's looked up when needed rather than referenced from the level
-    private Scannable? droneScannable = null;
 
     private void TryResolvePlayerReferences()
     {
@@ -44,19 +41,14 @@ public class SM_CryopodSequence : StateMachineComponent
         }
     }
 
-    private bool IsDroneScanned()
+    // the drone belongs to the player, so it's looked up when needed rather than referenced from the level
+    private void ActivateDrone()
     {
-        if (droneScannable == null)
+        DroneController? drone = StarliftStatics.FindDrone();
+        if (drone != null)
         {
-            DroneController? drone = StarliftStatics.FindDrone();
-            if (drone != null && drone.TryGetComponent(out Scannable scannable))
-            {
-                droneScannable = scannable;
-            }
+            drone.enabled = true;
         }
-
-        // no drone to scan - don't hold the sequence up
-        return droneScannable == null || droneScannable.IsScanned;
     }
 
     private void SetAllControlsEnabled(bool enabled)
@@ -85,18 +77,6 @@ public class SM_CryopodSequence : StateMachineComponent
         }
     }
 
-    // the scan markers' HUD is the fade on the same camera as the WorldHUDProjector
-    private void SetScanHudHidden(bool hidden)
-    {
-        foreach (HUDZoomFade hudFade in hudFades)
-        {
-            if (hudFade != null && hudFade.TryGetComponent(out WorldHUDProjector _))
-            {
-                hudFade.SetHudHidden(hidden);
-            }
-        }
-    }
-
     private bool IsSequenceFinished(DirectedSequence? sequence)
     {
         return sequence == null || sequence.IsFinished;
@@ -108,7 +88,6 @@ public class SM_CryopodSequence : StateMachineComponent
         stateMachine.RegisterState("Intro");
         stateMachine.RegisterState("Wake");
         stateMachine.RegisterState("ZoomPrompt");
-        stateMachine.RegisterState("Scan");
         stateMachine.RegisterState("DroneSequence");
         stateMachine.RegisterState("Complete");
 
@@ -130,9 +109,7 @@ public class SM_CryopodSequence : StateMachineComponent
             return fadeFinished && IsSequenceFinished(wakeSequence);
         });
 
-        stateMachine.AddEdge("ZoomPrompt", "Scan", () => playerController != null && playerController.IsZoomHeld);
-
-        stateMachine.AddEdge("Scan", "DroneSequence", IsDroneScanned);
+        stateMachine.AddEdge("ZoomPrompt", "DroneSequence", () => playerController != null && playerController.IsZoomHeld);
 
         stateMachine.AddEdge("DroneSequence", "Complete", () => IsSequenceFinished(droneSequence));
 
@@ -164,16 +141,10 @@ public class SM_CryopodSequence : StateMachineComponent
             playerController?.SetZoomEnabled(true);
         };
 
-        // the main HUD stays hidden until Complete, but the scan marker needs to be visible to scan with
-        stateMachine.GetState("Scan").OnEnterState += () =>
-        {
-            SetScanHudHidden(false);
-        };
-
-        // the prompt also explains keeping the drone in the crosshair, so it stays up until the scan is done
         stateMachine.GetState("DroneSequence").OnEnterState += () =>
         {
             zoomPrompt?.Hide();
+            ActivateDrone();
             droneSequence?.Play();
         };
 

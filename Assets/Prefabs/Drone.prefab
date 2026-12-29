@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 3696653977576654349}
   - component: {fileID: 3431025763226009998}
   - component: {fileID: 171745041704245979}
-  - component: {fileID: 6841030774038123487}
   - component: {fileID: 8337989627834499148}
   - component: {fileID: 905622397004529827}
   - component: {fileID: 6488257593596765450}
@@ -149,43 +148,7 @@ MonoBehaviour:
   approachDistance: 2
   inspectDuration: 3
   approachTimeout: 12
-  scanLeashRadius: 40
---- !u!114 &6841030774038123487
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3217840932538570471}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4d481402e47b4058a08a9ca8c94c7712, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  displayName: ACTIVATE DRONE
-  scanProgress: 0
-  requireZoom: 1
-  scanDuration: 1.5
-  drainSpeed: 0.5
-  crosshairProximity: 0.6
-  repeatable: 0
-  onScanned:
-    m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 171745041704245979}
-        m_TargetAssemblyTypeName: UnityEngine.Behaviour, UnityEngine
-        m_MethodName: set_enabled
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 1
-        m_CallState: 2
-  offScreenMode: 0
-  hudOffset: {x: 0, y: 0, z: 0}
+  inspectLeashRadius: 40
 --- !u!135 &8337989627834499148
 SphereCollider:
   m_ObjectHideFlags: 0
