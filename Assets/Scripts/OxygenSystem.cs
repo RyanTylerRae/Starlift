@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class OxygenSystem : MonoBehaviour
@@ -18,6 +19,7 @@ public class OxygenSystem : MonoBehaviour
     private bool isAudioPlaying = false;
 
     private int currentTankCount = 0;
+    private readonly List<OxygenPocket> occupiedPockets = new();
 
     public int CurrentTankCount => currentTankCount;
     // 0 while breathing normally, ramping to 1 as the suffocation grace period runs out
@@ -144,6 +146,29 @@ public class OxygenSystem : MonoBehaviour
         SlowlyRotate spin = tank.AddComponent<SlowlyRotate>();
         spin.randomizeAxis = true;
         spin.rotationsPerSecond = UnityEngine.Random.Range(usedTankMinSpinSpeed, usedTankMaxSpinSpeed);
+    }
+
+    public bool IsInOxygenPocket
+    {
+        get
+        {
+            // a pocket that's destroyed or disabled around the player (e.g. its level unloads) never reports an exit
+            occupiedPockets.RemoveAll(pocket => pocket == null || !pocket.isActiveAndEnabled);
+            return occupiedPockets.Count > 0;
+        }
+    }
+
+    public void EnterOxygenPocket(OxygenPocket pocket)
+    {
+        if (!occupiedPockets.Contains(pocket))
+        {
+            occupiedPockets.Add(pocket);
+        }
+    }
+
+    public void ExitOxygenPocket(OxygenPocket pocket)
+    {
+        occupiedPockets.Remove(pocket);
     }
 
     public void DepleteOxygen(float amount)

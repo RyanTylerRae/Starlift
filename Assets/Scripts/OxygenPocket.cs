@@ -57,6 +57,11 @@ public class OxygenPocket : MonoBehaviour
         playerOxygenSystem = player.GetComponent<OxygenSystem>();
         Entity playerEntity = player.GetComponent<Entity>();
 
+        if (playerOxygenSystem != null)
+        {
+            playerOxygenSystem.EnterOxygenPocket(this);
+        }
+
         if (playerOxygenSystem == null || (playerEntity != null && !playerEntity.IsAlive))
         {
             Debug.LogWarning("Player entered oxygen pocket but is dead");
@@ -83,6 +88,11 @@ public class OxygenPocket : MonoBehaviour
 
     private void OnPlayerExitPocket(GameObject player)
     {
+        if (player.TryGetComponent<OxygenSystem>(out var exitingOxygenSystem))
+        {
+            exitingOxygenSystem.ExitOxygenPocket(this);
+        }
+
         playerOxygenSystem = null;
         playerController = null;
         Debug.Log("Player exited oxygen pocket - stopping oxygen replenishment");
