@@ -1143,6 +1143,7 @@ GameObject:
   - component: {fileID: 832144788769653618}
   - component: {fileID: 7819255528870948138}
   - component: {fileID: 3461391741538252111}
+  - component: {fileID: 4471820936651284077}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1520,6 +1521,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   saveRadialImage: {fileID: 6822458211629271307}
   shiftDuration: 1.5
+--- !u!114 &4471820936651284077
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7509877599165506846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4fe2c9f97a375009f2d9030a8187f5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HoldToExit
+  holdDuration: 1
+  promptText: HOLD ESC TO QUIT
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
 --- !u!114 &3461391741538252111
 MonoBehaviour:
   m_ObjectHideFlags: 0
