@@ -7,13 +7,14 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Quits the game once the ExitGame action has been held for holdDuration. A label and a bar that fills over the
-/// hold are shown at the bottom of the screen while it's held; letting go early cancels it.
+/// hold are shown in the top-left corner while it's held; letting go early cancels it.
 /// Lives on the player, next to its PlayerInput.
 /// </summary>
 [RequireComponent(typeof(PlayerInput))]
 public class HoldToExit : MonoBehaviour
 {
     private const int canvasSortingOrder = 1000;
+    private const float leftMargin = 40f;
 
     public float holdDuration = 1f;
     public string promptText = "HOLD ESC TO QUIT";
@@ -59,7 +60,12 @@ public class HoldToExit : MonoBehaviour
         if (isHeld && holdTimer >= holdDuration)
         {
             isExiting = true;
+#if UNITY_EDITOR
+            // Application.Quit does nothing in the editor
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
             Application.Quit();
+#endif
         }
     }
 
@@ -91,7 +97,7 @@ public class HoldToExit : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         RectTransform label = CreateRect("Label", prompt.transform);
-        PlaceAtBottom(label, new Vector2(600f, 50f), 110f);
+        PlaceAtTopLeft(label, new Vector2(320f, 40f), 40f);
         TextMeshProUGUI text = label.gameObject.AddComponent<TextMeshProUGUI>();
         if (font != null)
         {
@@ -100,11 +106,12 @@ public class HoldToExit : MonoBehaviour
 
         text.text = promptText;
         text.fontSize = 32f;
-        text.alignment = TextAlignmentOptions.Center;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.alignment = TextAlignmentOptions.Left;
         text.raycastTarget = false;
 
         RectTransform bar = CreateRect("Bar", prompt.transform);
-        PlaceAtBottom(bar, new Vector2(320f, 8f), 95f);
+        PlaceAtTopLeft(bar, new Vector2(320f, 8f), 84f);
         AddImage(bar, new Color(1f, 1f, 1f, 0.25f));
 
         // fills left to right by moving its right anchor across the bar
@@ -125,13 +132,13 @@ public class HoldToExit : MonoBehaviour
         return child.GetComponent<RectTransform>();
     }
 
-    private static void PlaceAtBottom(RectTransform rect, Vector2 size, float height)
+    private static void PlaceAtTopLeft(RectTransform rect, Vector2 size, float distanceFromTop)
     {
-        rect.anchorMin = new Vector2(0.5f, 0f);
-        rect.anchorMax = new Vector2(0.5f, 0f);
-        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
         rect.sizeDelta = size;
-        rect.anchoredPosition = new Vector2(0f, height);
+        rect.anchoredPosition = new Vector2(leftMargin, -distanceFromTop);
     }
 
     private static void AddImage(RectTransform rect, Color color)

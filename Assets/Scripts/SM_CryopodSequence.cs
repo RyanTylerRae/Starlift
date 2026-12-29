@@ -8,13 +8,12 @@ public class SM_CryopodSequence : StateMachineComponent
 {
     public DirectedSequence? introSequence;
     public DirectedSequence? wakeSequence;
-    public TextFader? zoomPrompt;
     public float fadeInDuration = 4f;
     public bool restrictLook = true;
     public float lookConeYawHalfAngle = 45f;
     public float lookConePitchHalfAngle = 30f;
 
-    // zooming in wakes the drone and plays droneSequence, before everything unlocks
+    // once the player is awake the drone activates and this plays, before everything unlocks
     public DirectedSequence? droneSequence;
 
     // fires once droneSequence has finished
@@ -87,7 +86,6 @@ public class SM_CryopodSequence : StateMachineComponent
         stateMachine.RegisterState("Init", isStartingState: true);
         stateMachine.RegisterState("Intro");
         stateMachine.RegisterState("Wake");
-        stateMachine.RegisterState("ZoomPrompt");
         stateMachine.RegisterState("DroneSequence");
         stateMachine.RegisterState("Complete");
 
@@ -103,13 +101,11 @@ public class SM_CryopodSequence : StateMachineComponent
 
         stateMachine.AddEdge("Intro", "Wake", () => IsSequenceFinished(introSequence));
 
-        stateMachine.AddEdge("Wake", "ZoomPrompt", () =>
+        stateMachine.AddEdge("Wake", "DroneSequence", () =>
         {
             bool fadeFinished = fadeTask == null || fadeTask.IsCompleted;
             return fadeFinished && IsSequenceFinished(wakeSequence);
         });
-
-        stateMachine.AddEdge("ZoomPrompt", "DroneSequence", () => playerController != null && playerController.IsZoomHeld);
 
         stateMachine.AddEdge("DroneSequence", "Complete", () => IsSequenceFinished(droneSequence));
 
@@ -135,15 +131,8 @@ public class SM_CryopodSequence : StateMachineComponent
             wakeSequence?.Play();
         };
 
-        stateMachine.GetState("ZoomPrompt").OnEnterState += () =>
-        {
-            zoomPrompt?.Show();
-            playerController?.SetZoomEnabled(true);
-        };
-
         stateMachine.GetState("DroneSequence").OnEnterState += () =>
         {
-            zoomPrompt?.Hide();
             ActivateDrone();
             droneSequence?.Play();
         };

@@ -23,14 +23,14 @@ public class BreadcrumbController : MonoBehaviour
 
     public void Update()
     {
-        // no trail while on a magnetized surface, or while standing on anything outside an oxygen zone - keep
-        // the spawn point following us so the trail resumes a full delayDistance after leaving, rather than
-        // dropping one at launch
+        // no trail while on a magnetized surface, standing on anything, or in an oxygen zone - keep the spawn
+        // point following us so the trail resumes a full delayDistance after leaving, rather than dropping one
+        // at launch
         GravitySourceComponent? activeSource = gravityController?.GetActiveGravitySource();
         bool isOnMagnetizedSurface = activeSource != null && activeSource.isMagnetized;
         bool isGrounded = playerController != null && playerController.IsGrounded;
         bool isInOxygenZone = oxygenSystem != null && oxygenSystem.IsInOxygenPocket;
-        if (isOnMagnetizedSurface || (isGrounded && !isInOxygenZone))
+        if (isOnMagnetizedSurface || isGrounded || isInOxygenZone)
         {
             lastSpawnPos = gameObject.transform.position;
             return;
