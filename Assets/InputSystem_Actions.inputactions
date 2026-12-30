@@ -1337,7 +1337,7 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "ExitGame",
+                    "name": "Pause",
                     "type": "Button",
                     "id": "84ba8b1e-2245-4f9f-9735-450006a9d41d",
                     "expectedControlType": "",
@@ -1387,7 +1387,18 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse;Gamepad",
-                    "action": "ExitGame",
+                    "action": "Pause",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b7d0c1f6-3f0a-4b6e-9a51-2c8e4d7f6a13",
+                    "path": "<Gamepad>/start",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "Pause",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

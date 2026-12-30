@@ -35,8 +35,13 @@ public class GameState : MonoBehaviour
     public void StartNewGame()
     {
         saveData = new SaveGameData();
-        collectiblesFoundThisRun.Clear();
         Save();
+    }
+
+    // called whenever a game starts from the main menu, since this object outlives the level
+    public void BeginRun()
+    {
+        collectiblesFoundThisRun.Clear();
     }
 
     public bool IsCollectibleFound(string collectibleId)

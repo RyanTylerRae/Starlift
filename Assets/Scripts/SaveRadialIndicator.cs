@@ -49,6 +49,12 @@ public class SaveRadialIndicator : MonoBehaviour
             saveRadialMaterial.SetFloat("_Rotation", Mathf.Lerp(startRotation, endRotation, t));
 
             await Task.Yield();
+
+            // the image is destroyed if the player quits to the main menu mid-save
+            if (saveRadialImage == null)
+            {
+                return;
+            }
         }
 
         if (currentShiftId != shiftId)

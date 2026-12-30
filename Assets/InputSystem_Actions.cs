@@ -1455,7 +1455,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""priority"": 0
                 },
                 {
-                    ""name"": ""ExitGame"",
+                    ""name"": ""Pause"",
                     ""type"": ""Button"",
                     ""id"": ""84ba8b1e-2245-4f9f-9735-450006a9d41d"",
                     ""expectedControlType"": """",
@@ -1506,7 +1506,18 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": "";Keyboard&Mouse;Gamepad"",
-                    ""action"": ""ExitGame"",
+                    ""action"": ""Pause"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b7d0c1f6-3f0a-4b6e-9a51-2c8e4d7f6a13"",
+                    ""path"": ""<Gamepad>/start"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Gamepad"",
+                    ""action"": ""Pause"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -1619,7 +1630,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         // DiageticUI
         m_DiageticUI = asset.FindActionMap("DiageticUI", throwIfNotFound: true);
         m_DiageticUI_Interact = m_DiageticUI.FindAction("Interact", throwIfNotFound: true);
-        m_DiageticUI_ExitGame = m_DiageticUI.FindAction("ExitGame", throwIfNotFound: true);
+        m_DiageticUI_Pause = m_DiageticUI.FindAction("Pause", throwIfNotFound: true);
     }
 
     ~@InputSystem_Actions()
@@ -2461,7 +2472,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
     private readonly InputActionMap m_DiageticUI;
     private List<IDiageticUIActions> m_DiageticUIActionsCallbackInterfaces = new List<IDiageticUIActions>();
     private readonly InputAction m_DiageticUI_Interact;
-    private readonly InputAction m_DiageticUI_ExitGame;
+    private readonly InputAction m_DiageticUI_Pause;
     /// <summary>
     /// Provides access to input actions defined in input action map "DiageticUI".
     /// </summary>
@@ -2478,9 +2489,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @Interact => m_Wrapper.m_DiageticUI_Interact;
         /// <summary>
-        /// Provides access to the underlying input action "DiageticUI/ExitGame".
+        /// Provides access to the underlying input action "DiageticUI/Pause".
         /// </summary>
-        public InputAction @ExitGame => m_Wrapper.m_DiageticUI_ExitGame;
+        public InputAction @Pause => m_Wrapper.m_DiageticUI_Pause;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -2510,9 +2521,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @Interact.started += instance.OnInteract;
             @Interact.performed += instance.OnInteract;
             @Interact.canceled += instance.OnInteract;
-            @ExitGame.started += instance.OnExitGame;
-            @ExitGame.performed += instance.OnExitGame;
-            @ExitGame.canceled += instance.OnExitGame;
+            @Pause.started += instance.OnPause;
+            @Pause.performed += instance.OnPause;
+            @Pause.canceled += instance.OnPause;
         }
 
         /// <summary>
@@ -2527,9 +2538,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @Interact.started -= instance.OnInteract;
             @Interact.performed -= instance.OnInteract;
             @Interact.canceled -= instance.OnInteract;
-            @ExitGame.started -= instance.OnExitGame;
-            @ExitGame.performed -= instance.OnExitGame;
-            @ExitGame.canceled -= instance.OnExitGame;
+            @Pause.started -= instance.OnPause;
+            @Pause.performed -= instance.OnPause;
+            @Pause.canceled -= instance.OnPause;
         }
 
         /// <summary>
@@ -2893,11 +2904,11 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnInteract(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "ExitGame" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "Pause" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnExitGame(InputAction.CallbackContext context);
+        void OnPause(InputAction.CallbackContext context);
     }
 }

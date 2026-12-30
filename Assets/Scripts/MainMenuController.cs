@@ -19,6 +19,7 @@ public class MainMenuController : MonoBehaviour
     public GameObject? chapterSelectScreen;
     public GameObject? settingsScreen;
     public GameObject? aboutScreen;
+    public GameObject? quitPrompt;
 
     [Header("Selected when each screen opens")]
     public GameObject? continueButton;
@@ -27,6 +28,7 @@ public class MainMenuController : MonoBehaviour
     public GameObject? chapterSelectFirstSelected;
     public GameObject? settingsFirstSelected;
     public GameObject? aboutFirstSelected;
+    public GameObject? quitPromptFirstSelected;
 
     public InputSystemUIInputModule? uiInput;
 
@@ -118,6 +120,11 @@ public class MainMenuController : MonoBehaviour
 
     public void Quit()
     {
+        OpenSubScreen(quitPrompt, quitPromptFirstSelected);
+    }
+
+    public void ConfirmQuit()
+    {
 #if UNITY_EDITOR
         // Application.Quit does nothing in the editor
         UnityEditor.EditorApplication.isPlaying = false;
@@ -132,6 +139,8 @@ public class MainMenuController : MonoBehaviour
         {
             return;
         }
+
+        GameState.Instance.BeginRun();
 
         // null when the scene is missing from the build's scene list
         isStartingGame = SceneManager.LoadSceneAsync(gameSceneName) != null;
@@ -161,6 +170,7 @@ public class MainMenuController : MonoBehaviour
         SetScreenActive(chapterSelectScreen);
         SetScreenActive(settingsScreen);
         SetScreenActive(aboutScreen);
+        SetScreenActive(quitPrompt);
 
         if (EventSystem.current != null)
         {

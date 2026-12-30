@@ -232,6 +232,17 @@ public class LevelStreamer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Lets a held preload finish. Every other scene load waits behind it, so call this before leaving for another scene.
+    /// </summary>
+    public void ReleaseHeldPreload()
+    {
+        if (pendingLevel != "")
+        {
+            activatePendingLevel = true;
+        }
+    }
+
     public bool IsLoaded(string level)
     {
         return FindLoadedScene(level).IsValid();
@@ -355,6 +366,8 @@ public class LevelStreamer : MonoBehaviour
         string editorLevel = SessionState.GetString(BootLevelSessionKey, "");
         if (editorLevel != "")
         {
+            // only for this Play press - starting from the main menu later on boots firstLevel
+            SessionState.EraseString(BootLevelSessionKey);
             return editorLevel;
         }
 #endif
