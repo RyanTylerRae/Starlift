@@ -32,6 +32,13 @@ public class GameState : MonoBehaviour
         SaveGame.Save(saveData);
     }
 
+    public void StartNewGame()
+    {
+        saveData = new SaveGameData();
+        collectiblesFoundThisRun.Clear();
+        Save();
+    }
+
     public bool IsCollectibleFound(string collectibleId)
     {
         if (PlayerSettings.ResetCollectiblesEachRun)

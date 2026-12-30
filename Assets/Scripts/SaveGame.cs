@@ -19,6 +19,11 @@ public static class SaveGame
 
     public static string SaveFilePath => Path.Combine(Application.persistentDataPath, SAVE_FILE_NAME);
 
+    public static bool Exists()
+    {
+        return File.Exists(SaveFilePath);
+    }
+
     public static SaveGameData Load()
     {
         if (File.Exists(SaveFilePath))
