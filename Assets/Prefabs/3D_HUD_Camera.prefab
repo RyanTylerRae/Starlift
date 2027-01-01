@@ -1,5 +1,69 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &448394373569688262
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3517406701139241116}
+  - component: {fileID: 8768158116282449192}
+  m_Layer: 6
+  m_Name: ControlsHUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3517406701139241116
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 448394373569688262}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 7.2, y: 0, z: 10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5043442181652200973}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8768158116282449192
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 448394373569688262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f702ad2a99ca4714c8c9ba3ee2426999, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControlsHUD
+  panelWidth: 3.8
+  panelHeight: 4.1
+  lineWidth: 0.04
+  keySize: 0.56
+  keyGap: 0.08
+  iconX: -0.85
+  labelX: 0.45
+  titleY: 1.72
+  moveRowY: 0.72
+  lookRowY: -0.72
+  footerY: -1.72
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  titleFontSize: 3
+  labelFontSize: 3.6
+  keyFontSize: 3.2
+  footerFontSize: 2.4
+  textColor: {r: 1, g: 1, b: 1, a: 1}
+  lineMaterial: {fileID: 2100000, guid: 35f0193afaea56449b773809596c84c9, type: 2}
+  slideDistance: 5
+  slideDuration: 0.4
 --- !u!1 &1000000000000000101
 GameObject:
   m_ObjectHideFlags: 0
@@ -763,6 +827,7 @@ Transform:
   - {fileID: 7871272490117312033}
   - {fileID: 3436300003959749458}
   - {fileID: 178500224829840712}
+  - {fileID: 3517406701139241116}
   m_Father: {fileID: 3740958237592137601}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1000000000000000600

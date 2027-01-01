@@ -1463,6 +1463,16 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Dismiss"",
+                    ""type"": ""Button"",
+                    ""id"": ""5d0f2c47-7a3e-4c1b-9b62-e1a4d8c3f705"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -1518,6 +1528,28 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": "";Gamepad"",
                     ""action"": ""Pause"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""a94c6e18-0d52-4f7b-8e3a-61b7f2d9c0e4"",
+                    ""path"": ""<Keyboard>/backspace"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""Dismiss"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""c2e8b5f3-94a1-4d06-b7cf-3a5d1e60984b"",
+                    ""path"": ""<Gamepad>/buttonEast"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Gamepad"",
+                    ""action"": ""Dismiss"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -1631,6 +1663,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         m_DiageticUI = asset.FindActionMap("DiageticUI", throwIfNotFound: true);
         m_DiageticUI_Interact = m_DiageticUI.FindAction("Interact", throwIfNotFound: true);
         m_DiageticUI_Pause = m_DiageticUI.FindAction("Pause", throwIfNotFound: true);
+        m_DiageticUI_Dismiss = m_DiageticUI.FindAction("Dismiss", throwIfNotFound: true);
     }
 
     ~@InputSystem_Actions()
@@ -2473,6 +2506,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
     private List<IDiageticUIActions> m_DiageticUIActionsCallbackInterfaces = new List<IDiageticUIActions>();
     private readonly InputAction m_DiageticUI_Interact;
     private readonly InputAction m_DiageticUI_Pause;
+    private readonly InputAction m_DiageticUI_Dismiss;
     /// <summary>
     /// Provides access to input actions defined in input action map "DiageticUI".
     /// </summary>
@@ -2492,6 +2526,10 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "DiageticUI/Pause".
         /// </summary>
         public InputAction @Pause => m_Wrapper.m_DiageticUI_Pause;
+        /// <summary>
+        /// Provides access to the underlying input action "DiageticUI/Dismiss".
+        /// </summary>
+        public InputAction @Dismiss => m_Wrapper.m_DiageticUI_Dismiss;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -2524,6 +2562,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @Pause.started += instance.OnPause;
             @Pause.performed += instance.OnPause;
             @Pause.canceled += instance.OnPause;
+            @Dismiss.started += instance.OnDismiss;
+            @Dismiss.performed += instance.OnDismiss;
+            @Dismiss.canceled += instance.OnDismiss;
         }
 
         /// <summary>
@@ -2541,6 +2582,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @Pause.started -= instance.OnPause;
             @Pause.performed -= instance.OnPause;
             @Pause.canceled -= instance.OnPause;
+            @Dismiss.started -= instance.OnDismiss;
+            @Dismiss.performed -= instance.OnDismiss;
+            @Dismiss.canceled -= instance.OnDismiss;
         }
 
         /// <summary>
@@ -2910,5 +2954,12 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnPause(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Dismiss" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnDismiss(InputAction.CallbackContext context);
     }
 }

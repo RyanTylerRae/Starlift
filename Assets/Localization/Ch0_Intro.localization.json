@@ -1,0 +1,13 @@
+{
+  "ch0_father_sleep": { "en": "FATHER: Look at me. You're going to sleep for a while." },
+  "ch0_father_stay": { "en": "FATHER: Stay here. I'll come back for you." },
+  "ch0_pod_infection": { "en": "INFECTION DETECTED" },
+  "ch0_pod_stasis": { "en": "STASIS ENGAGED" },
+  "ch0_pod_power": { "en": "POWER FAILURE" },
+  "ch0_pod_release": { "en": "EMERGENCY RELEASE" },
+  "hud_controls_title": { "en": "CONTROLS" },
+  "hud_controls_move": { "en": "MOVE" },
+  "hud_controls_look": { "en": "LOOK" },
+  "hud_controls_close_keyboard": { "en": "[BACKSPACE] CLOSE" },
+  "hud_controls_close_gamepad": { "en": "[B] CLOSE" }
+}
