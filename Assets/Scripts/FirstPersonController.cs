@@ -102,6 +102,9 @@ public class FirstPersonController : MonoBehaviour
     public float controllerLookMultiplier = 2.0f;
     public float rollSpeed = 45f;
     public float rollDamping = 0.5f;
+    // brakes the roll once the roll input is released - higher stops it sooner
+    public float rollReleaseDamping = 3.33f;
+    private bool isStoppingRoll = false;
     public float autoRollRaycastDistance = 20f;
     public float autoRollSettleTime = 0.4f;
     public float autoRollAngleThreshold = 45f;
@@ -143,16 +146,18 @@ public class FirstPersonController : MonoBehaviour
     public float flightForce;
     public float maxFlightSpeed;
     public float zeroGIdleDamping = 0.5f;
-    // scales local pitch/yaw inertia in zeroG so collisions barely spin the player off their look
-    // axes - roll (local Z) keeps its natural inertia since Q/E can counter it
-    public float zeroGPitchYawInertiaMultiplier = 1000.0f;
-    private bool hasPlayedStabilizedSound = false;
+    // scales the player's inertia in zeroG so collisions push them around but barely spin them
+    public float zeroGInertiaMultiplier = 1000.0f;
+    // holding stabilize stops movement dead below the first (m/s) and spin dead below the second (radians/s)
+    public float stabilizeStopSpeed = 0.5f;
+    public float stabilizeStopAngularSpeed = 0.1f;
+    private bool isStabilized = false;
+    // true while stabilize is held and has brought the player to a dead stop
+    public bool IsStabilized { get { return isStabilized; } }
     private bool isRotationThrustPlaying = false;
     private bool isThrustForwardPlaying = false;
     private bool isJumpThrustSoundPlaying = false;
     private float jumpThrustOxygenContribution = 0.0f;
-    private const float stabilizeSoundVelocityThreshold = 0.3f;
-    private const float stabilizeSoundAngularThreshold = 0.3f;
 
     // camera angle tracking
     private float cameraAngleFromGravity = 0f;
@@ -740,6 +745,8 @@ public class FirstPersonController : MonoBehaviour
         {
             StopRotationThrustSound();
             StopThrustForwardSound();
+            isStabilized = false;
+            isStoppingRoll = false;
         }
 
         // entering a gravity zone from ZeroG means we're falling in from open space, so arm the
@@ -842,7 +849,7 @@ public class FirstPersonController : MonoBehaviour
                 _rigidbody.ResetInertiaTensor();
                 Vector3 inertia = _rigidbody.inertiaTensor;
                 _rigidbody.inertiaTensorRotation = Quaternion.identity;
-                _rigidbody.inertiaTensor = new Vector3(inertia.x * zeroGPitchYawInertiaMultiplier, inertia.y * zeroGPitchYawInertiaMultiplier, inertia.z);
+                _rigidbody.inertiaTensor = inertia * zeroGInertiaMultiplier;
 
                 // moved only after the tensor is set - the tensor is defined about the center of mass,
                 // so the rotational response stays exactly the same and only the pivot moves to the eye
@@ -1177,7 +1184,11 @@ public class FirstPersonController : MonoBehaviour
 
         if (MovementMode == ControllerMovementMode.ZeroG)
         {
-            _rigidbody.AddTorque(_pendingRollTorque, ForceMode.Force);
+            // before any forces are added, so none are left over to move the player again after the stop
+            UpdateRollRelease();
+            UpdateStabilizedStop();
+            // scaled up with the inertia, so the multiplier doesn't change how fast the player can roll
+            _rigidbody.AddTorque(_pendingRollTorque * zeroGInertiaMultiplier, ForceMode.Force);
             _rigidbody.AddTorque(_pendingAutoRollAcceleration, ForceMode.Acceleration);
             _rigidbody.AddTorque(-_rigidbody.angularVelocity * rollDamping, ForceMode.Acceleration);
             HandleZeroGMovement();
@@ -2115,7 +2126,7 @@ public class FirstPersonController : MonoBehaviour
             _pendingRollTorque = Vector3.zero;
 
             bool stabilizeActive = canStabilize && (stabilizeAction?.IsPressed() ?? false);
-            bool isStabilizingAngularVelocity = stabilizeActive && _rigidbody.angularVelocity.magnitude >= stabilizeSoundAngularThreshold;
+            bool isStabilizingAngularVelocity = stabilizeActive && _rigidbody.angularVelocity.magnitude >= stabilizeStopAngularSpeed;
             if (isStabilizingAngularVelocity)
             {
                 rotationOxygenContribution = rotationOxygenBurnRate;
@@ -2203,7 +2214,7 @@ public class FirstPersonController : MonoBehaviour
         bool isManualThrusting = forwardThrustInput > 0f || backwardThrustInput > 0f
             || leftThrustInput > 0f || rightThrustInput > 0f
             || upThrustInput > 0f || downThrustInput > 0f;
-        bool isStabilizingLinearVelocity = stabilizeActive && velocity.magnitude >= stabilizeSoundVelocityThreshold;
+        bool isStabilizingLinearVelocity = stabilizeActive && velocity.magnitude >= stabilizeStopSpeed;
         if (isManualThrusting || isStabilizingLinearVelocity)
         {
             StartThrustForwardSound();
@@ -2271,19 +2282,95 @@ public class FirstPersonController : MonoBehaviour
         {
             _rigidbody.linearVelocity = velocity.normalized * maxFlightSpeed;
         }
+    }
 
-        if (stabilizeActive && _rigidbody.linearVelocity.magnitude < stabilizeSoundVelocityThreshold && _rigidbody.angularVelocity.magnitude < stabilizeSoundAngularThreshold)
+    // only spin left over from the roll input is braked, so auto-roll and spins set by other scripts are unaffected
+    private void UpdateRollRelease()
+    {
+        if (_rigidbody == null)
         {
-            if (!hasPlayedStabilizedSound)
+            return;
+        }
+
+        if (_pendingRollTorque != Vector3.zero)
+        {
+            isStoppingRoll = true;
+            return;
+        }
+
+        if (!isStoppingRoll)
+        {
+            return;
+        }
+
+        // auto-roll waits until the roll has stopped
+        _pendingAutoRollAcceleration = Vector3.zero;
+
+        if (_rigidbody.angularVelocity.magnitude < stabilizeStopAngularSpeed)
+        {
+            _rigidbody.angularVelocity = Vector3.zero;
+            isStoppingRoll = false;
+            return;
+        }
+
+        _rigidbody.AddTorque(-_rigidbody.angularVelocity * rollReleaseDamping, ForceMode.Acceleration);
+    }
+
+    private void UpdateStabilizedStop()
+    {
+        if (_rigidbody == null)
+        {
+            return;
+        }
+
+        bool stabilizeActive = canStabilize && (stabilizeAction?.IsPressed() ?? false);
+
+        // thrusting or rolling while stabilizing has to be able to build up speed from rest
+        bool isMovementStopped = stabilizeActive && !IsThrustInputActive()
+            && _rigidbody.linearVelocity.magnitude < stabilizeStopSpeed;
+        bool isSpinStopped = stabilizeActive && _pendingRollTorque == Vector3.zero && _pendingAutoRollAcceleration == Vector3.zero
+            && _rigidbody.angularVelocity.magnitude < stabilizeStopAngularSpeed;
+
+        if (isMovementStopped)
+        {
+            _rigidbody.linearVelocity = Vector3.zero;
+        }
+
+        if (isSpinStopped)
+        {
+            _rigidbody.angularVelocity = Vector3.zero;
+        }
+
+        if (!isMovementStopped || !isSpinStopped)
+        {
+            isStabilized = false;
+            return;
+        }
+
+        if (!isStabilized)
+        {
+            isStabilized = true;
+            AkUnitySoundEngine.PostEvent("play_stabilized", gameObject);
+        }
+    }
+
+    private bool IsThrustInputActive()
+    {
+        if (!canThrust)
+        {
+            return false;
+        }
+
+        InputAction?[] thrustActions = { forwardThrustAction, backwardThrustAction, leftThrustAction, rightThrustAction, upThrustAction, downThrustAction };
+        foreach (InputAction? thrustAction in thrustActions)
+        {
+            if (thrustAction != null && thrustAction.ReadValue<float>() > 0f)
             {
-                AkUnitySoundEngine.PostEvent("play_stabilized", gameObject);
-                hasPlayedStabilizedSound = true;
+                return true;
             }
         }
-        else
-        {
-            hasPlayedStabilizedSound = false;
-        }
+
+        return false;
     }
 
     // each half extent is the furthest the camera moves (meters) or turns (degrees) either way on that axis;

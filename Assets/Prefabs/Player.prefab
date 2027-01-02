@@ -1244,6 +1244,7 @@ MonoBehaviour:
   controllerLookMultiplier: 1800
   rollSpeed: 0.25
   rollDamping: 0.3
+  rollReleaseDamping: 3.33
   autoRollRaycastDistance: 40
   autoRollSettleTime: 2.5
   autoRollAngleThreshold: 40
@@ -1251,11 +1252,13 @@ MonoBehaviour:
   autoRollLookAngleThreshold: 45
   cameraFollowPositionSpeed: 12
   cameraFollowRotationSpeed: 12
-  stabilizeMultiplier: -0.8
-  flightForce: 5
-  maxFlightSpeed: 12
+  stabilizeMultiplier: -2.6
+  flightForce: 5.5
+  maxFlightSpeed: 13.2
   zeroGIdleDamping: 0
-  zeroGPitchYawInertiaMultiplier: 1000
+  zeroGInertiaMultiplier: 1000
+  stabilizeStopSpeed: 0.5
+  stabilizeStopAngularSpeed: 0.1
   substepDistance: 0.01
   airCollisionDampening: 0.2
   maxDepenetrationVelocity: 0.5

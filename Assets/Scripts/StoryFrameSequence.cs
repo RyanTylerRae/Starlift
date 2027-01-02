@@ -50,6 +50,22 @@ public class StoryFrameSequence : MonoBehaviour
         ShowNextFrame();
     }
 
+    // cuts straight to the black that the sequence would have ended on
+    public void Skip()
+    {
+        if (!isPlaying)
+        {
+            return;
+        }
+
+        if (currentFrameIndex >= 0)
+        {
+            frames[currentFrameIndex].gameObject.SetActive(false);
+        }
+
+        Finish();
+    }
+
     private void Update()
     {
         if (!isPlaying)

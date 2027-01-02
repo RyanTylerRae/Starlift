@@ -9,8 +9,13 @@ public class ScreenFader : MonoBehaviour
 {
     public Image? fadeImage;
 
+    // a fade gives up once anything newer sets the opacity, so two never fight over it
+    private int fadeId = 0;
+
     public void SetOpacity(float opacity)
     {
+        fadeId++;
+
         if (fadeImage == null)
         {
             Debug.LogError("ScreenFader: Fade Image is not assigned!");
@@ -30,6 +35,7 @@ public class ScreenFader : MonoBehaviour
             return;
         }
 
+        int currentFadeId = ++fadeId;
         targetOpacity = Mathf.Clamp01(targetOpacity);
 
         if (duration > 0.0f)
@@ -51,7 +57,7 @@ public class ScreenFader : MonoBehaviour
                 await Task.Yield();
 
                 // the image may be destroyed mid-fade (e.g. scene unload)
-                if (fadeImage == null)
+                if (fadeImage == null || currentFadeId != fadeId)
                 {
                     return;
                 }

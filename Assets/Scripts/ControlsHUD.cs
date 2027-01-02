@@ -1,17 +1,26 @@
 #nullable enable
 
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// A panel on the 3D HUD listing the movement and look controls, for the keyboard and mouse or the gamepad -
-/// whichever was used last. Stays up until the player closes it with the Dismiss action. Built in code around
+/// A panel on the 3D HUD showing one page of controls, for the keyboard and mouse or the gamepad - whichever
+/// was used last. Pages stay up until the player closes them with the Dismiss action, apart from the stop page,
+/// which can't be closed by the player and stays up until Hide is called. Built in code around
 /// this object's origin (the panel's centre) on this object's layer - place it under LookRoot on the 3D HUD
 /// camera, facing the camera. Hidden until Show is called.
 /// </summary>
 public class ControlsHUD : MonoBehaviour
 {
+    public enum Page
+    {
+        Stop,
+        MoveAndLook,
+        UpDownAndRotate,
+    }
+
     private const int circleSegments = 32;
 
     [Header("Layout")]
@@ -30,6 +39,20 @@ public class ControlsHUD : MonoBehaviour
     public float lookRowY = -0.72f;
     public float footerY = -1.72f;
 
+    [Header("Stop page layout")]
+    public float stopPanelHeight = 2.2f;
+    public float stopTitleY = 0.6f;
+    public float stopRowY = -0.3f;
+    public float spaceKeyWidth = 1.8f;
+
+    [Header("Up, down and rotate page layout")]
+    public float upRowY = 0.85f;
+    public float downRowY = 0.1f;
+    public float rotateRowY = -0.75f;
+    public float upDownLabelX = 0.2f;
+    public float modifierKeyWidth = 1.25f;
+    public float gamepadKeyWidth = 0.75f;
+
     [Header("Text")]
     // leave empty to use TMP's default font
     public TMP_FontAsset? font;
@@ -47,8 +70,13 @@ public class ControlsHUD : MonoBehaviour
     public float slideDuration = 0.4f;
 
     private GameObject? visuals;
-    private GameObject? keyboardVisuals;
-    private GameObject? gamepadVisuals;
+    private GameObject? stopPage;
+    private GameObject? movePage;
+    private GameObject? upDownPage;
+    // each page's drawings for that device
+    private readonly List<GameObject> keyboardVisuals = new();
+    private readonly List<GameObject> gamepadVisuals = new();
+    private Page currentPage = Page.MoveAndLook;
     private FirstPersonController? playerController;
     private InputAction? dismissAction;
     private bool isShown = false;
@@ -56,7 +84,10 @@ public class ControlsHUD : MonoBehaviour
 
     public bool IsShown { get { return isShown; } }
 
-    public void Show()
+    // stays true after it's closed until it has finished sliding out
+    public bool IsVisible { get { return visuals != null && visuals.activeSelf; } }
+
+    public void Show(Page page)
     {
         if (visuals == null)
         {
@@ -64,6 +95,10 @@ public class ControlsHUD : MonoBehaviour
         }
 
         isShown = true;
+        currentPage = page;
+        stopPage?.SetActive(page == Page.Stop);
+        movePage?.SetActive(page == Page.MoveAndLook);
+        upDownPage?.SetActive(page == Page.UpDownAndRotate);
         UpdateDevice();
         ApplySlide();
         visuals?.SetActive(true);
@@ -85,7 +120,7 @@ public class ControlsHUD : MonoBehaviour
         {
             UpdateDevice();
 
-            if (dismissAction != null && dismissAction.WasPressedThisFrame())
+            if (currentPage != Page.Stop && dismissAction != null && dismissAction.WasPressedThisFrame())
             {
                 Hide();
             }
@@ -122,8 +157,15 @@ public class ControlsHUD : MonoBehaviour
         }
 
         bool isGamepad = playerController != null && playerController.IsUsingGamepad;
-        keyboardVisuals?.SetActive(!isGamepad);
-        gamepadVisuals?.SetActive(isGamepad);
+        foreach (GameObject keyboardVisual in keyboardVisuals)
+        {
+            keyboardVisual.SetActive(!isGamepad);
+        }
+
+        foreach (GameObject gamepadVisual in gamepadVisuals)
+        {
+            gamepadVisual.SetActive(isGamepad);
+        }
     }
 
     private void Build()
@@ -131,44 +173,92 @@ public class ControlsHUD : MonoBehaviour
         visuals = HUDBuilder.CreateChild("Visuals", transform, gameObject.layer);
         visuals.SetActive(false);
 
-        CreateBox("Frame", visuals.transform, Vector2.zero, new Vector2(panelWidth, panelHeight));
-        CreateCenteredText("Title", visuals.transform, Translate("hud_controls_title"), titleFontSize, new Vector2(0f, titleY));
-        CreateLabel("MoveLabel", Translate("hud_controls_move"), moveRowY);
-        CreateLabel("LookLabel", Translate("hud_controls_look"), lookRowY);
+        BuildStopPage(visuals.transform);
+        BuildMovePage(visuals.transform);
+        BuildUpDownPage(visuals.transform);
+    }
 
-        keyboardVisuals = HUDBuilder.CreateChild("KeyboardMouse", visuals.transform, gameObject.layer);
+    private Transform CreateDeviceVisuals(string deviceName, Transform page, List<GameObject> deviceVisuals)
+    {
+        GameObject deviceVisual = HUDBuilder.CreateChild(deviceName, page, gameObject.layer);
+        deviceVisuals.Add(deviceVisual);
+        return deviceVisual.transform;
+    }
+
+    private void BuildStopPage(Transform parent)
+    {
+        stopPage = HUDBuilder.CreateChild("StopPage", parent, gameObject.layer);
+        Transform page = stopPage.transform;
+        CreateBox("Frame", page, Vector2.zero, new Vector2(panelWidth, stopPanelHeight));
+        CreateCenteredText("Title", page, Translate("hud_controls_stop"), titleFontSize, new Vector2(0f, stopTitleY));
+
+        Vector2 buttonCenter = new Vector2(0f, stopRowY);
+        Transform keyboard = CreateDeviceVisuals("KeyboardMouse", page, keyboardVisuals);
+        CreateKey(Translate("hud_controls_space_key"), keyboard, buttonCenter, spaceKeyWidth);
+
+        Transform gamepad = CreateDeviceVisuals("Gamepad", page, gamepadVisuals);
+        CreateRoundButton("A", gamepad, buttonCenter, keySize * 0.75f);
+    }
+
+    private void BuildMovePage(Transform parent)
+    {
+        movePage = HUDBuilder.CreateChild("MoveAndLookPage", parent, gameObject.layer);
+        Transform page = movePage.transform;
+        CreateBox("Frame", page, Vector2.zero, new Vector2(panelWidth, panelHeight));
+        CreateCenteredText("Title", page, Translate("hud_controls_title"), titleFontSize, new Vector2(0f, titleY));
+        CreateLabel("MoveLabel", page, Translate("hud_controls_move"), new Vector2(labelX, moveRowY));
+        CreateLabel("LookLabel", page, Translate("hud_controls_look"), new Vector2(labelX, lookRowY));
+
+        Transform keyboard = CreateDeviceVisuals("KeyboardMouse", page, keyboardVisuals);
         float keyStep = keySize + keyGap;
-        CreateKey("W", new Vector2(iconX, moveRowY + keyStep * 0.5f));
-        CreateKey("A", new Vector2(iconX - keyStep, moveRowY - keyStep * 0.5f));
-        CreateKey("S", new Vector2(iconX, moveRowY - keyStep * 0.5f));
-        CreateKey("D", new Vector2(iconX + keyStep, moveRowY - keyStep * 0.5f));
-        CreateMouse(new Vector2(iconX, lookRowY));
-        CreateCenteredText("Close", keyboardVisuals.transform, Translate("hud_controls_close_keyboard"), footerFontSize, new Vector2(0f, footerY));
+        CreateKey("W", keyboard, new Vector2(iconX, moveRowY + keyStep * 0.5f), keySize);
+        CreateKey("A", keyboard, new Vector2(iconX - keyStep, moveRowY - keyStep * 0.5f), keySize);
+        CreateKey("S", keyboard, new Vector2(iconX, moveRowY - keyStep * 0.5f), keySize);
+        CreateKey("D", keyboard, new Vector2(iconX + keyStep, moveRowY - keyStep * 0.5f), keySize);
+        CreateMouse(keyboard, new Vector2(iconX, lookRowY));
+        CreateCenteredText("Close", keyboard, Translate("hud_controls_close_keyboard"), footerFontSize, new Vector2(0f, footerY));
 
-        gamepadVisuals = HUDBuilder.CreateChild("Gamepad", visuals.transform, gameObject.layer);
-        CreateStick("L", new Vector2(iconX, moveRowY));
-        CreateStick("R", new Vector2(iconX, lookRowY));
-        CreateCenteredText("Close", gamepadVisuals.transform, Translate("hud_controls_close_gamepad"), footerFontSize, new Vector2(0f, footerY));
+        Transform gamepad = CreateDeviceVisuals("Gamepad", page, gamepadVisuals);
+        CreateRoundButton("L", gamepad, new Vector2(iconX, moveRowY), keySize);
+        CreateRoundButton("R", gamepad, new Vector2(iconX, lookRowY), keySize);
+        CreateCenteredText("Close", gamepad, Translate("hud_controls_close_gamepad"), footerFontSize, new Vector2(0f, footerY));
     }
 
-    private void CreateKey(string letter, Vector2 center)
+    private void BuildUpDownPage(Transform parent)
     {
-        if (keyboardVisuals == null)
-        {
-            return;
-        }
+        upDownPage = HUDBuilder.CreateChild("UpDownAndRotatePage", parent, gameObject.layer);
+        Transform page = upDownPage.transform;
+        CreateBox("Frame", page, Vector2.zero, new Vector2(panelWidth, panelHeight));
+        CreateCenteredText("Title", page, Translate("hud_controls_title"), titleFontSize, new Vector2(0f, titleY));
+        CreateLabel("UpLabel", page, Translate("hud_controls_up"), new Vector2(upDownLabelX, upRowY));
+        CreateLabel("DownLabel", page, Translate("hud_controls_down"), new Vector2(upDownLabelX, downRowY));
+        CreateLabel("RotateLabel", page, Translate("hud_controls_rotate"), new Vector2(upDownLabelX, rotateRowY));
 
-        CreateBox($"Key_{letter}", keyboardVisuals.transform, center, new Vector2(keySize, keySize));
-        CreateCenteredText($"Letter_{letter}", keyboardVisuals.transform, letter, keyFontSize, center);
+        Transform keyboard = CreateDeviceVisuals("KeyboardMouse", page, keyboardVisuals);
+        float keyOffset = (keySize + keyGap) * 0.5f;
+        CreateKey(Translate("hud_controls_shift_key"), keyboard, new Vector2(iconX, upRowY), modifierKeyWidth);
+        CreateKey(Translate("hud_controls_ctrl_key"), keyboard, new Vector2(iconX, downRowY), modifierKeyWidth);
+        CreateKey("Q", keyboard, new Vector2(iconX - keyOffset, rotateRowY), keySize);
+        CreateKey("E", keyboard, new Vector2(iconX + keyOffset, rotateRowY), keySize);
+        CreateCenteredText("Close", keyboard, Translate("hud_controls_close_keyboard"), footerFontSize, new Vector2(0f, footerY));
+
+        Transform gamepad = CreateDeviceVisuals("Gamepad", page, gamepadVisuals);
+        float gamepadKeyOffset = (gamepadKeyWidth + keyGap) * 0.5f;
+        CreateKey("RT", gamepad, new Vector2(iconX, upRowY), gamepadKeyWidth);
+        CreateKey("LT", gamepad, new Vector2(iconX, downRowY), gamepadKeyWidth);
+        CreateKey("LB", gamepad, new Vector2(iconX - gamepadKeyOffset, rotateRowY), gamepadKeyWidth);
+        CreateKey("RB", gamepad, new Vector2(iconX + gamepadKeyOffset, rotateRowY), gamepadKeyWidth);
+        CreateCenteredText("Close", gamepad, Translate("hud_controls_close_gamepad"), footerFontSize, new Vector2(0f, footerY));
     }
 
-    private void CreateMouse(Vector2 center)
+    private void CreateKey(string keyName, Transform parent, Vector2 center, float width)
     {
-        if (keyboardVisuals == null)
-        {
-            return;
-        }
+        CreateBox($"Key_{keyName}", parent, center, new Vector2(width, keySize));
+        CreateCenteredText($"Letter_{keyName}", parent, keyName, keyFontSize, center);
+    }
 
+    private void CreateMouse(Transform parent, Vector2 center)
+    {
         float radius = keySize * 0.5f;
         float straightHalfHeight = keySize * 0.38f;
         Vector3[] outline = new Vector3[circleSegments];
@@ -180,32 +270,27 @@ public class ControlsHUD : MonoBehaviour
             outline[i] = new Vector3(center.x + Mathf.Cos(angle) * radius, center.y + y, 0f);
         }
 
-        CreateLine("Mouse", keyboardVisuals.transform, outline, loop: true);
+        CreateLine("Mouse", parent, outline, loop: true);
 
         float wheelTop = center.y + straightHalfHeight + radius * 0.5f;
-        CreateLine("MouseWheel", keyboardVisuals.transform, new Vector3[]
+        CreateLine("MouseWheel", parent, new Vector3[]
         {
             new Vector3(center.x, wheelTop, 0f),
             new Vector3(center.x, wheelTop - radius * 0.7f, 0f),
         }, loop: false);
     }
 
-    private void CreateStick(string letter, Vector2 center)
+    private void CreateRoundButton(string letter, Transform parent, Vector2 center, float radius)
     {
-        if (gamepadVisuals == null)
-        {
-            return;
-        }
-
         Vector3[] circle = new Vector3[circleSegments];
         for (int i = 0; i < circleSegments; i++)
         {
             float angle = (float)i / circleSegments * Mathf.PI * 2f;
-            circle[i] = new Vector3(center.x + Mathf.Cos(angle) * keySize, center.y + Mathf.Sin(angle) * keySize, 0f);
+            circle[i] = new Vector3(center.x + Mathf.Cos(angle) * radius, center.y + Mathf.Sin(angle) * radius, 0f);
         }
 
-        CreateLine($"Stick_{letter}", gamepadVisuals.transform, circle, loop: true);
-        CreateCenteredText($"Letter_{letter}", gamepadVisuals.transform, letter, keyFontSize, center);
+        CreateLine($"Button_{letter}", parent, circle, loop: true);
+        CreateCenteredText($"Letter_{letter}", parent, letter, keyFontSize, center);
     }
 
     private void CreateBox(string boxName, Transform parent, Vector2 center, Vector2 size)
@@ -229,15 +314,10 @@ public class ControlsHUD : MonoBehaviour
         line.SetPositions(points);
     }
 
-    private void CreateLabel(string labelName, string label, float y)
+    private void CreateLabel(string labelName, Transform parent, string label, Vector2 leftCenter)
     {
-        if (visuals == null)
-        {
-            return;
-        }
-
-        TextMeshPro text = HUDBuilder.CreateText(labelName, visuals.transform, gameObject.layer, font, labelFontSize, textColor,
-            TextAlignmentOptions.Left, new Vector2(0f, 0.5f), new Vector2(panelWidth * 0.5f, keySize), new Vector3(labelX, y, -0.002f));
+        TextMeshPro text = HUDBuilder.CreateText(labelName, parent, gameObject.layer, font, labelFontSize, textColor,
+            TextAlignmentOptions.Left, new Vector2(0f, 0.5f), new Vector2(panelWidth * 0.5f, keySize), new Vector3(leftCenter.x, leftCenter.y, -0.002f));
         text.text = label;
     }
 

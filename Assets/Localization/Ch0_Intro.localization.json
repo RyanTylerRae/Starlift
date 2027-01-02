@@ -5,9 +5,17 @@
   "ch0_pod_stasis": { "en": "STASIS ENGAGED" },
   "ch0_pod_power": { "en": "POWER FAILURE" },
   "ch0_pod_release": { "en": "EMERGENCY RELEASE" },
+  "hud_hold_to_skip": { "en": "HOLD TO SKIP" },
   "hud_controls_title": { "en": "CONTROLS" },
+  "hud_controls_stop": { "en": "HOLD TO STOP" },
+  "hud_controls_space_key": { "en": "SPACE" },
   "hud_controls_move": { "en": "MOVE" },
   "hud_controls_look": { "en": "LOOK" },
+  "hud_controls_up": { "en": "UP" },
+  "hud_controls_down": { "en": "DOWN" },
+  "hud_controls_rotate": { "en": "ROTATE" },
+  "hud_controls_shift_key": { "en": "SHIFT" },
+  "hud_controls_ctrl_key": { "en": "CTRL" },
   "hud_controls_close_keyboard": { "en": "[BACKSPACE] CLOSE" },
   "hud_controls_close_gamepad": { "en": "[B] CLOSE" }
 }

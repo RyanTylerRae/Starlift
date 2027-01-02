@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>
 /// The game's opening: the illustrated story frames, then first person inside the cryopod while the infection is
 /// detected, the father says goodbye and the glass freezes over. Years later the pod loses power and throws the
-/// player out into the chamber in zero-g, where the controls come up on the HUD.
+/// player out into the chamber in zero-g. Everything up to that point can be skipped by holding any button. They have to stop themselves first, then the movement controls come up on the HUD, and the rest once they've moved.
 /// </summary>
 public class SM_CryoIntro : StateMachineComponent
 {
@@ -25,7 +25,11 @@ public class SM_CryoIntro : StateMachineComponent
     private const string FreezeState = "Freeze";
     private const string AsleepState = "Asleep";
     private const string WakeState = "Wake";
+    private const string SkipState = "Skip";
     private const string ReleaseState = "Release";
+    private const string StopLessonState = "StopLesson";
+    private const string StoppedState = "Stopped";
+    private const string MoveLessonState = "MoveLesson";
     private const string FreeState = "Free";
 
     public StoryFrameSequence? storyFrames;
@@ -62,10 +66,21 @@ public class SM_CryoIntro : StateMachineComponent
     public float releaseShakeDuration = 0.7f;
     public Vector3 releaseShakePosition = new Vector3(0.05f, 0.05f, 0.05f);
     public Vector3 releaseShakeRotation = new Vector3(1.5f, 1.5f, 2.5f);
+    // how long they drift before being told how to stop
     public float controlsDelay = 1.2f;
+    // the pause between coming to a stop and being given the movement controls
+    public float moveControlsDelay = 1f;
+    // thrusting up to this speed shows they can move, and brings up the rest of the controls
+    public float moveLessonSpeed = 1f;
     // the player is spun round toward this as they drift out, e.g. the way out of the chamber
     public Transform? releaseLookTarget;
     public float releaseTurnDuration = 1.2f;
+
+    [Header("Skipping")]
+    public float skipHoldDuration = 1f;
+    // the black between skipping and the pod door being blown off
+    public float skipBlackDuration = 0.6f;
+    public float skipFadeInDuration = 0.5f;
 
     [Header("Status colors")]
     public Color warningColor = new Color(1f, 0.25f, 0.15f);
@@ -76,12 +91,14 @@ public class SM_CryoIntro : StateMachineComponent
     private ScreenFader? screenFader;
     private ControlsHUD? controlsHud;
     private OxygenBarWidget? oxygenBarWidget;
+    private HoldToSkip? holdToSkip;
     private HUDZoomFade[] hudFades = Array.Empty<HUDZoomFade>();
 
     private float stateTime = 0f;
     private bool hasShownStatus = false;
     private bool isFadingOut = false;
     private bool isFacingDoor = false;
+    private bool hasMoved = false;
     private int currentLineIndex = -1;
     private float lineTime = 0f;
 
@@ -103,6 +120,9 @@ public class SM_CryoIntro : StateMachineComponent
             case WakeState:
                 UpdateWake();
                 break;
+            case MoveLessonState:
+                UpdateMoveLesson();
+                break;
         }
 
         base.Update();
@@ -117,7 +137,11 @@ public class SM_CryoIntro : StateMachineComponent
         stateMachine.RegisterState(FreezeState);
         stateMachine.RegisterState(AsleepState);
         stateMachine.RegisterState(WakeState);
+        stateMachine.RegisterState(SkipState);
         stateMachine.RegisterState(ReleaseState);
+        stateMachine.RegisterState(StopLessonState);
+        stateMachine.RegisterState(StoppedState);
+        stateMachine.RegisterState(MoveLessonState);
         stateMachine.RegisterState(FreeState);
 
         stateMachine.AddEdge(InitState, StoryState, TryResolvePlayerReferences);
@@ -127,7 +151,17 @@ public class SM_CryoIntro : StateMachineComponent
         stateMachine.AddEdge(FreezeState, AsleepState, () => stateTime >= freezeDuration);
         stateMachine.AddEdge(AsleepState, WakeState, () => stateTime >= asleepDuration);
         stateMachine.AddEdge(WakeState, ReleaseState, () => stateTime >= wakeDuration);
-        stateMachine.AddEdge(ReleaseState, FreeState, () => stateTime >= controlsDelay);
+        stateMachine.AddEdge(StoryState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(DiagnosisState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(FatherState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(FreezeState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(AsleepState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(WakeState, SkipState, IsSkipRequested);
+        stateMachine.AddEdge(SkipState, ReleaseState, () => stateTime >= skipBlackDuration);
+        stateMachine.AddEdge(ReleaseState, StopLessonState, () => stateTime >= controlsDelay);
+        stateMachine.AddEdge(StopLessonState, StoppedState, () => playerController != null && playerController.IsStabilized);
+        stateMachine.AddEdge(StoppedState, MoveLessonState, () => stateTime >= moveControlsDelay);
+        stateMachine.AddEdge(MoveLessonState, FreeState, () => hasMoved && (controlsHud == null || !controlsHud.IsVisible));
 
         stateMachine.GetState(StoryState).OnEnterState += EnterStory;
         stateMachine.GetState(DiagnosisState).OnEnterState += EnterDiagnosis;
@@ -135,7 +169,12 @@ public class SM_CryoIntro : StateMachineComponent
         stateMachine.GetState(FreezeState).OnEnterState += EnterFreeze;
         stateMachine.GetState(AsleepState).OnEnterState += EnterAsleep;
         stateMachine.GetState(WakeState).OnEnterState += EnterWake;
+        stateMachine.GetState(SkipState).OnEnterState += EnterSkip;
+        stateMachine.GetState(SkipState).OnExitState += ExitSkip;
         stateMachine.GetState(ReleaseState).OnEnterState += EnterRelease;
+        stateMachine.GetState(StopLessonState).OnEnterState += EnterStopLesson;
+        stateMachine.GetState(StoppedState).OnEnterState += EnterStopped;
+        stateMachine.GetState(MoveLessonState).OnEnterState += EnterMoveLesson;
         stateMachine.GetState(FreeState).OnEnterState += EnterFree;
     }
 
@@ -181,6 +220,10 @@ public class SM_CryoIntro : StateMachineComponent
         {
             storyFrames.Play(screenFader);
         }
+
+        holdToSkip = gameObject.AddComponent<HoldToSkip>();
+        holdToSkip.holdDuration = skipHoldDuration;
+        holdToSkip.StartListening();
     }
 
     private void EnterDiagnosis()
@@ -290,22 +333,47 @@ public class SM_CryoIntro : StateMachineComponent
         if (!isFacingDoor && stateTime >= wakeDuration - faceDoorDuration)
         {
             isFacingDoor = true;
-            FaceDoor();
+            FaceDoor(faceDoorDuration);
         }
     }
 
-    private void FaceDoor()
+    private void FaceDoor(float duration)
     {
         if (pod != null && playerController != null && playerController.cameraArm != null)
         {
             Vector3 eye = playerController.cameraArm.transform.position;
-            playerController.TurnLookToward(eye + pod.ReleaseDirection * 10f, faceDoorDuration);
+            playerController.TurnLookToward(eye + pod.ReleaseDirection * 10f, duration);
         }
+    }
+
+    private bool IsSkipRequested()
+    {
+        return holdToSkip != null && holdToSkip.IsComplete;
+    }
+
+    // leaves everything as it would be at the end of waking up, whichever part was skipped from
+    private void EnterSkip()
+    {
+        stateTime = 0f;
+        storyFrames?.Skip();
+        screenFader?.SetOpacity(1f);
+        SubtitleManager.Instance?.ClearSubtitle();
+        pod?.ClearStatus();
+        SetChamber(isBefore: false);
+        SetPlayerCameraEnabled(true);
+        playerController?.SetLookEnabled(true);
+        FaceDoor(skipBlackDuration * 0.5f);
+    }
+
+    private void ExitSkip()
+    {
+        FadeTo(0f, skipFadeInDuration);
     }
 
     private void EnterRelease()
     {
         stateTime = 0f;
+        holdToSkip?.StopListening();
 
         if (pod != null)
         {
@@ -330,12 +398,42 @@ public class SM_CryoIntro : StateMachineComponent
     }
 
     // the oxygen bar stays hidden - oxygen hasn't been introduced yet
-    private void EnterFree()
+    private void EnterStopLesson()
     {
         stateTime = 0f;
         SetHudHidden(false);
+        playerController?.SetStabilizeEnabled(true);
+        controlsHud?.Show(ControlsHUD.Page.Stop);
+    }
+
+    private void EnterStopped()
+    {
+        stateTime = 0f;
+        controlsHud?.Hide();
+    }
+
+    private void EnterMoveLesson()
+    {
+        stateTime = 0f;
+        hasMoved = false;
         SetControlsEnabled(true);
-        controlsHud?.Show();
+        controlsHud?.Show(ControlsHUD.Page.MoveAndLook);
+    }
+
+    // needs both the input and the speed, so being knocked by debris doesn't count
+    private void UpdateMoveLesson()
+    {
+        if (playerController != null && playerRigidbody != null && playerController.IsAnyMovementInputHeld()
+            && playerRigidbody.linearVelocity.magnitude >= moveLessonSpeed)
+        {
+            hasMoved = true;
+        }
+    }
+
+    private void EnterFree()
+    {
+        stateTime = 0f;
+        controlsHud?.Show(ControlsHUD.Page.UpDownAndRotate);
     }
 
     private void SetControlsEnabled(bool isEnabled)
